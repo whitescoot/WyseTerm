@@ -2,6 +2,9 @@ package com.wyseterm
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -14,6 +17,9 @@ import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ScrollView
+import android.widget.Toast
+import com.wyseterm.core.ByteDump
 import com.wyseterm.core.TerminalSession
 import com.wyseterm.core.WyseKeys
 
@@ -106,6 +112,7 @@ class TerminalActivity : Activity() {
         bar.addView(bsButton)
         bar.addView(smallButton("Get File") { startActivity(Intent(this, GetFileActivity::class.java)) })
         bar.addView(smallButton("Kekunci") { term.requestFocus(); term.showKeyboard() })
+        bar.addView(smallButton("Log") { showLog() })
         bar.addView(smallButton("Tutup") { confirmClose() })
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
 
@@ -208,6 +215,32 @@ class TerminalActivity : Activity() {
             append(host).append(" \u00B7 ").append(state)
             if (message.isNotBlank()) append(" \u00B7 ").append(message.trim())
         }
+    }
+
+    private fun showLog() {
+        val sess = session ?: return
+        val text = StringBuilder()
+        val unknown = sess.emulator.unknownSequences()
+        text.append("Kod ESC tidak dikenali: ").append(if (unknown.isEmpty()) "tiada" else unknown.joinToString(", ")).append("\n\n")
+        text.append("Bait terakhir dari server:\n").append(ByteDump.describe(sess.recentOutput()))
+        val body = TextView(this).apply {
+            this.text = text.toString()
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Log diagnostik")
+            .setView(ScrollView(this).apply { addView(body) })
+            .setPositiveButton("Salin") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("WyseTerm log", text.toString()))
+                Toast.makeText(this, "Disalin", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Kosongkan") { _, _ -> sess.clearRecentOutput() }
+            .setNegativeButton("Tutup", null)
+            .show()
     }
 
     private fun confirmClose() {

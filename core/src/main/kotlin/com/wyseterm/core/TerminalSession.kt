@@ -29,6 +29,29 @@ class TerminalSession(
     @Volatile
     private var closing = false
 
+    private val logBuf = ByteArray(8192)
+    private var logLen = 0
+
+    /** The most recent bytes received from the host (after Telnet negotiation was removed), oldest first. */
+    @Synchronized
+    fun recentOutput(): ByteArray {
+        val start = if (logLen > logBuf.size) logLen % logBuf.size else 0
+        val n = minOf(logLen, logBuf.size)
+        return ByteArray(n) { logBuf[(start + it) % logBuf.size] }
+    }
+
+    @Synchronized
+    fun clearRecentOutput() {
+        logLen = 0
+    }
+
+    @Synchronized
+    private fun record(buf: ByteArray, n: Int) {
+        for (i in 0 until n) logBuf[(logLen + i) % logBuf.size] = buf[i]
+        logLen += n
+        if (logLen > 1 shl 30) logLen = logBuf.size + logLen % logBuf.size // never overflow
+    }
+
     private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "wyse-writer").apply { isDaemon = true } }
 
     fun start() {
@@ -42,6 +65,7 @@ class TerminalSession(
                 while (true) {
                     val n = transport.read(buf)
                     if (n < 0) break
+                    record(buf, n)
                     emulator.feed(buf, 0, n)
                     onUpdate?.invoke()
                 }

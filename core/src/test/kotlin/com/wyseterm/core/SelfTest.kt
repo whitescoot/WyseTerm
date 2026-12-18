@@ -49,6 +49,7 @@ fun main() {
     telnetFilter()
     telnetLoopback()
     crLfStream()
+    byteDump()
     ftpClient()
 
     println("$checks checks, $failures failures")
@@ -316,6 +317,10 @@ private fun graphicsAndNewCodes() {
     eq("wy50 per-char reverse", fs.attrAt(0, 1), Attr.REVERSE)
     eq("wy50 per-char reverse 2", fs.attrAt(0, 2), Attr.REVERSE)
     eq("wy50 per-char normal after", fs.attrAt(0, 3), 0)
+}
+
+private fun byteDump() {
+    eq("dump escapes", ByteDump.describe("\u001B=a\r\n\u0007x\u00ff".toByteArray(Charsets.ISO_8859_1)), "<ESC>=a<CR><LF>\n<0x07>x<0xFF>")
 }
 
 private fun crLfStream() {
