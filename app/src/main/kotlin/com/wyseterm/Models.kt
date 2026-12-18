@@ -11,6 +11,7 @@ data class ConnectionSettings(
     val mode: WyseMode,
     val colorScheme: Int,
     val backspaceSendsDel: Boolean,
+    val legacySsh: Boolean,
 )
 
 /** Keeps the running session alive across activities (the terminal screen reads it from here). */

@@ -23,6 +23,18 @@ Isi hos, port dan protokol. Untuk SSH, isi nama pengguna dan kata laluan. Untuk 
 
 Bar kekunci di bawah skrin ada Esc, Tab, Ctrl dan Shift (sekali tekan untuk aksara/kekunci seterusnya), anak panah, Home, PgUp/PgDn, Ins/Del, InsLn/DelLn, ClrLn/ClrScr dan F1 hingga F16. Tekan **Shift** dahulu untuk menghantar Shift+Fn. Papan kekunci fizikal juga disokong (F1 hingga F12, Ctrl+huruf, anak panah dan sebagainya).
 
+## Get File (ambil laporan dari server)
+
+Tekan **Get File** pada bar atas skrin terminal. Isi:
+
+- **Protokol:** FTP atau SFTP (melalui SSH). SFTP disyorkan kerana disulitkan; FTP menghantar kata laluan sebagai teks biasa, jadi guna FTP hanya dalam rangkaian dalaman yang dipercayai.
+- **Nama hos jauh**, atau tandakan *Guna hos semasa*. Port, nama pengguna dan kata laluan diisi di bawahnya (kata laluan tidak disimpan). Untuk FTP, nama pengguna kosong bermaksud anonymous.
+- **Fail sumber**, contohnya `/reports/SA.`. Hos dan laluan yang pernah digunakan dicadangkan semula.
+- **Simpan sebagai** dan **Folder simpanan**. Lalai ialah `Download/WyseTerm` pada peranti (tiada kebenaran storan diperlukan). Tekan *Pilih folder* untuk memilih folder lain.
+- **ASCII atau Binary.** Gunakan ASCII untuk laporan teks (hujung baris disimpan sebagai CR LF, sama seperti pemindahan FTP ASCII) dan Binary untuk fail lain. Pada mod ASCII, nama tanpa sambungan diberi `.txt` supaya mudah dibuka.
+
+Selepas siap, butang **Buka** membuka fail dengan aplikasi lain. Pemindahan boleh dibatalkan, dan fail yang separuh siap dipadam. FTP guna mod pasif dan sentiasa menyambung semula ke hos yang sama (bukan alamat yang diumumkan oleh server), jadi ia berfungsi di belakang NAT.
+
 ## Apa yang disokong
 
 Kod dari hos (disusun semula daripada entri terminfo `wy50` / `wy60`):
@@ -62,7 +74,7 @@ Kekunci ke hos: F1..F16 hantar `SOH @..O CR`, Shift+F1..F16 hantar `SOH P.._ CR`
 
 ## Ujian
 
-Teras (`core/`) ialah Kotlin biasa tanpa kebergantungan Android, dan ada ujian termasuk soket telnet sebenar:
+Teras (`core/`) ialah Kotlin biasa tanpa kebergantungan Android. Ujiannya termasuk soket telnet sebenar dan pelayan FTP palsu (muat turun binari dan ASCII, kata laluan salah, fail tiada, suntikan arahan):
 
 ```
 ./gradlew :core:selfTest

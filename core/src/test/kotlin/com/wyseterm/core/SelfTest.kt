@@ -48,6 +48,8 @@ fun main() {
     keys()
     telnetFilter()
     telnetLoopback()
+    crLfStream()
+    ftpClient()
 
     println("$checks checks, $failures failures")
     if (failures > 0) exitProcess(1)
@@ -305,6 +307,158 @@ private fun graphicsAndNewCodes() {
     val q = WyseEmulator(mode = WyseMode.WYSE60)
     q.put("${E}`6${E})AB")
     eq("wy60 protect not highlighted", q.snapshot().attrAt(0, 0), 0)
+}
+
+private fun crLfStream() {
+    val o = java.io.ByteArrayOutputStream()
+    val c = CrLfOutputStream(o)
+    c.write("a\nb\r\nc\n".toByteArray())
+    eq("LF becomes CRLF, CRLF kept", String(o.toByteArray()), "a\r\nb\r\nc\r\n")
+    val o2 = java.io.ByteArrayOutputStream()
+    val c2 = CrLfOutputStream(o2)
+    c2.write("x\r".toByteArray())
+    c2.write("\ny".toByteArray())
+    eq("CR and LF split across writes", String(o2.toByteArray()), "x\r\ny")
+}
+
+/** A one-session FTP server in a thread. It announces a bogus PASV address to prove the client ignores it. */
+private class FakeFtp(private val files: Map<String, ByteArray>, private val password: String) {
+    val server = ServerSocket(0)
+    val commands: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+
+    fun start(): FakeFtp {
+        Thread {
+            try {
+                serve()
+            } catch (_: Exception) {
+            }
+        }.apply {
+            isDaemon = true
+            start()
+        }
+        return this
+    }
+
+    private fun serve() {
+        server.accept().use { c ->
+            val r = c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+            val w = c.getOutputStream().bufferedWriter(Charsets.ISO_8859_1)
+            fun say(s: String) {
+                w.write(s + "\r\n")
+                w.flush()
+            }
+            say("220-Welcome to the fake server")
+            say("220-second banner line")
+            say("220 ready")
+            var pasv: ServerSocket? = null
+            while (true) {
+                val line = r.readLine() ?: break
+                commands.add(line)
+                val cmd = line.substringBefore(' ').uppercase()
+                val arg = line.substringAfter(' ', "")
+                when (cmd) {
+                    "USER" -> say("331 Password required")
+                    "PASS" -> if (arg == password) say("230 Logged in") else say("530 Login incorrect")
+                    "TYPE" -> say("200 Type set")
+                    "SIZE" -> {
+                        val f = files[arg]
+                        if (f != null) say("213 ${f.size}") else say("550 No such file")
+                    }
+                    "PASV" -> {
+                        val ps = ServerSocket(0)
+                        pasv = ps
+                        say("227 Entering Passive Mode (10,255,255,1,${ps.localPort / 256},${ps.localPort % 256}).")
+                    }
+                    "RETR" -> {
+                        val f = files[arg]
+                        if (f == null) {
+                            say("550 $arg: No such file or directory")
+                        } else {
+                            say("150 Opening data connection")
+                            pasv!!.accept().use { d -> d.getOutputStream().write(f) }
+                            pasv.close()
+                            say("226 Transfer complete")
+                        }
+                    }
+                    "QUIT" -> {
+                        say("221 Bye")
+                        return
+                    }
+                    else -> say("502 Not implemented")
+                }
+            }
+        }
+    }
+}
+
+private fun ftpClient() {
+    val big = ByteArray(100_000) { (it * 31).toByte() }
+    val files = mapOf("/reports/SA." to big, "/small" to "line1\r\nline2\r\n".toByteArray())
+
+    // Binary download with progress, multi-line banner, bogus PASV address.
+    val ftp = FakeFtp(files, "secret").start()
+    val client = FtpClient("127.0.0.1", ftp.server.localPort, 5000)
+    client.connect()
+    client.login("afiq", "secret")
+    client.setBinary(true)
+    eq("ftp size", client.size("/reports/SA."), 100_000L)
+    val out = java.io.ByteArrayOutputStream()
+    var last = 0L
+    client.retrieve("/reports/SA.", { out }, { last = it })
+    client.quit()
+    client.close()
+    check("ftp binary content identical", out.toByteArray().contentEquals(big))
+    eq("ftp progress reaches size", last, 100_000L)
+    check("ftp sent TYPE I", ftp.commands.contains("TYPE I"))
+
+    // ASCII mode is requested with TYPE A.
+    val ftp2 = FakeFtp(files, "secret").start()
+    val c2 = FtpClient("127.0.0.1", ftp2.server.localPort, 5000)
+    c2.connect()
+    c2.login("afiq", "secret")
+    c2.setBinary(false)
+    val o2 = java.io.ByteArrayOutputStream()
+    c2.retrieve("/small", { o2 }, {})
+    c2.close()
+    eq("ftp ascii content", String(o2.toByteArray()), "line1\r\nline2\r\n")
+    check("ftp sent TYPE A", ftp2.commands.contains("TYPE A"))
+
+    // Wrong password.
+    val ftp3 = FakeFtp(files, "secret").start()
+    val c3 = FtpClient("127.0.0.1", ftp3.server.localPort, 5000)
+    c3.connect()
+    val bad = runCatching { c3.login("afiq", "wrong") }.exceptionOrNull()
+    check("ftp bad password rejected", bad is FtpException && bad.code == 530, "got $bad")
+    c3.close()
+
+    // Missing file: error from the server, and the output file is never created.
+    val ftp4 = FakeFtp(files, "secret").start()
+    val c4 = FtpClient("127.0.0.1", ftp4.server.localPort, 5000)
+    c4.connect()
+    c4.login("afiq", "secret")
+    var opened = false
+    val missing = runCatching { c4.retrieve("/nope", { opened = true; java.io.ByteArrayOutputStream() }, {}) }.exceptionOrNull()
+    check("ftp missing file reported", missing is FtpException && missing.code == 550, "got $missing")
+    check("ftp missing file creates no output", !opened)
+    c4.close()
+
+    // A newline in the path must never reach the wire (command injection).
+    val ftp5 = FakeFtp(files, "secret").start()
+    val c5 = FtpClient("127.0.0.1", ftp5.server.localPort, 5000)
+    c5.connect()
+    c5.login("afiq", "secret")
+    val inj = runCatching { c5.retrieve("/x\r\nDELE /y", { java.io.ByteArrayOutputStream() }, {}) }.exceptionOrNull()
+    check("ftp newline in path rejected", inj is IllegalArgumentException, "got $inj")
+    check("ftp injected command not sent", ftp5.commands.none { it.startsWith("DELE") })
+    c5.close()
+
+    // Anonymous login.
+    val ftp6 = FakeFtp(files, "wyseterm@").start()
+    val c6 = FtpClient("127.0.0.1", ftp6.server.localPort, 5000)
+    c6.connect()
+    c6.login("", "")
+    check("ftp anonymous login", ftp6.commands.first() == "USER anonymous")
+    c6.close()
 }
 
 private fun keys() {

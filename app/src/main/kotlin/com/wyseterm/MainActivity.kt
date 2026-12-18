@@ -200,6 +200,7 @@ class MainActivity : Activity() {
                 mode = mode,
                 colorScheme = colour.selectedItemPosition,
                 backspaceSendsDel = backspaceDel.isChecked,
+                legacySsh = legacy.isChecked,
             ),
         )
         password.setText("")

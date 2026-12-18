@@ -20,6 +20,12 @@
         </activity>
 
         <activity
+            android:name=".GetFileActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|smallestScreenSize|screenLayout"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
             android:name=".TerminalActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|smallestScreenSize|screenLayout"

@@ -2,6 +2,7 @@ package com.wyseterm
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -95,7 +96,8 @@ class TerminalActivity : Activity() {
             maxLines = 1
         }
         bar.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(smallButton("Papan kekunci") { term.requestFocus(); term.showKeyboard() })
+        bar.addView(smallButton("Get File") { startActivity(Intent(this, GetFileActivity::class.java)) })
+        bar.addView(smallButton("Kekunci") { term.requestFocus(); term.showKeyboard() })
         bar.addView(smallButton("Tutup") { confirmClose() })
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
 
