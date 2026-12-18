@@ -96,6 +96,14 @@ class TerminalActivity : Activity() {
             maxLines = 1
         }
         bar.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val bsLabels = arrayOf("BS: 4GL", "BS: Shell", "BS: DEL")
+        val bsButton = smallButton(bsLabels[cfg.backspaceMode.coerceIn(0, 2)]) { }
+        bsButton.setOnClickListener {
+            term.backspaceMode = if (term.backspaceMode == 0) 1 else 0
+            bsButton.text = bsLabels[term.backspaceMode]
+            term.requestFocus()
+        }
+        bar.addView(bsButton)
         bar.addView(smallButton("Get File") { startActivity(Intent(this, GetFileActivity::class.java)) })
         bar.addView(smallButton("Kekunci") { term.requestFocus(); term.showKeyboard() })
         bar.addView(smallButton("Tutup") { confirmClose() })
