@@ -2,11 +2,17 @@ package com.wyseterm.core
 
 enum class WyseMode {
     /**
-     * Wyse 50. Attributes set with ESC G are "magic cookies": the sequence occupies one blank cell and
-     * applies to the cells to its right on the same row (terminfo wy50-mc, xmc#1). The plain wy50
-     * "protect" attribute (ESC ` 6 / ESC ` 7 with ESC ) / ESC () is supported too.
+     * Wyse 50. ESC G sets an attribute that is stored with each character written afterwards (no cell is
+     * used), and the plain wy50 "protect" attribute (ESC ` 6 / ESC ` 7 with ESC ) / ESC () is shown too.
+     * This is how real hosts and TinyTERM treat a wy50 session.
      */
     WYSE50,
+
+    /**
+     * Wyse 50 with magic cookies (terminfo wy50-mc, xmc#1): ESC G occupies one blank cell and applies to
+     * the cells to its right on the same row. Only for hosts that really use that mode.
+     */
+    WYSE50_COOKIE,
 
     /** Wyse 60. ESC G sets an attribute that is stored with each character (terminfo wy60). */
     WYSE60,
@@ -118,7 +124,7 @@ class WyseEmulator(
         val r = screen.rows
         val outChars = screen.chars.copyOf()
         val outAttrs = IntArray(c * r)
-        val protectDisplay = if (mode == WyseMode.WYSE50) protectAttr else 0
+        val protectDisplay = protectAttr
         for (y in 0 until r) {
             var running = 0
             for (x in 0 until c) {
@@ -242,7 +248,7 @@ class WyseEmulator(
             }
             in 0x20..0x7E, in 0xA0..0xFF -> {
                 val ch = b.toChar()
-                putCell(graphics?.get(ch) ?: ch, if (mode == WyseMode.WYSE60) curAttr else 0)
+                putCell(graphics?.get(ch) ?: ch, if (mode == WyseMode.WYSE50_COOKIE) 0 else curAttr)
             }
             else -> Unit
         }
@@ -318,7 +324,7 @@ class WyseEmulator(
 
     private fun setAttr(b: Int) {
         val a = decodeAttr(b)
-        if (mode == WyseMode.WYSE50) {
+        if (mode == WyseMode.WYSE50_COOKIE) {
             putCell(' ', a or Attr.COOKIE)
         } else {
             curAttr = a

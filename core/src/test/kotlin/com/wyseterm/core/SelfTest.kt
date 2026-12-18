@@ -192,7 +192,7 @@ private fun attributesWyse60() {
 }
 
 private fun attributesWyse50Cookies() {
-    val e = WyseEmulator(mode = WyseMode.WYSE50)
+    val e = WyseEmulator(mode = WyseMode.WYSE50_COOKIE)
     e.put("ab${E}G4cd${E}G0ef")
     val s = e.snapshot()
     eq("W50 cookie takes a cell", s.line(0), "ab cd ef")
@@ -303,10 +303,19 @@ private fun graphicsAndNewCodes() {
     eq("protect takes no cell", ps.line(0), "ABCD")
     p.put("${E}`7")
     eq("last protect attribute applies to all protected text", p.snapshot().attrAt(0, 0), Attr.DIM)
-    // Wyse 60 ignores the protect display attribute (ESC G does the work there).
+    // The protect attribute is shown in every mode.
     val q = WyseEmulator(mode = WyseMode.WYSE60)
     q.put("${E}`6${E})AB")
-    eq("wy60 protect not highlighted", q.snapshot().attrAt(0, 0), 0)
+    eq("wy60 protect highlighted too", q.snapshot().attrAt(0, 0), Attr.REVERSE)
+
+    // wy50 (not -mc): ESC G is per character, takes no cell, so a typed field shows as one solid block.
+    val f = WyseEmulator(mode = WyseMode.WYSE50)
+    f.put("x${E}G42${E}G0${E}G43${E}G0y")
+    val fs = f.snapshot()
+    eq("wy50 per-char attr takes no cell", fs.line(0), "x23y")
+    eq("wy50 per-char reverse", fs.attrAt(0, 1), Attr.REVERSE)
+    eq("wy50 per-char reverse 2", fs.attrAt(0, 2), Attr.REVERSE)
+    eq("wy50 per-char normal after", fs.attrAt(0, 3), 0)
 }
 
 private fun crLfStream() {

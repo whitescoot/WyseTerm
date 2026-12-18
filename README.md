@@ -16,7 +16,7 @@ Keperluan: Android 8.0 (API 26) ke atas. Gradle wrapper tidak disertakan; Androi
 
 Isi hos, port dan protokol. Untuk SSH, isi nama pengguna dan kata laluan. Untuk telnet, server biasanya minta login sendiri di skrin.
 
-- **Emulasi:** Wyse 60 (atribut pada setiap sel aksara) atau Wyse 50 (atribut "cookie" yang memakan satu sel, seperti terminfo `wy50`).
+- **Emulasi:** Wyse 60 atau Wyse 50 (atribut `ESC G` disimpan pada setiap aksara, tidak memakan sel; atribut protect Wyse 50 turut dipaparkan), atau **Wyse 50 (cookie)** untuk hos yang benar-benar guna magic cookie (terminfo `wy50-mc`, atribut memakan satu sel).
 - **Nama terminal:** nilai TERM untuk SSH, atau jenis terminal yang dilaporkan melalui telnet. Tukar kepada `wy60` / `wy50` kalau server anda guna nama terminfo itu.
 - **SSH lama:** tandakan jika server lama gagal berunding algoritma (SCO, AIX dan sebagainya).
 - **Backspace hantar DEL:** tandakan jika Backspace tidak berfungsi pada hos Unix/Linux anda.
@@ -68,7 +68,7 @@ Kekunci ke hos: F1..F16 hantar `SOH @..O CR`, Shift+F1..F16 hantar `SOH P.._ CR`
 
 - **Kod Wyse disusun daripada terminfo, bukan manual Wyse.** Kod yang tidak dikenali diabaikan dan dicatat dalam `WyseEmulator.unknownSequences()`. Kalau skrin aplikasi anda rosak, itu petunjuk kod yang tertinggal. Beritahu saya kod tersebut dan saya tambah.
 - Medan protect tidak menghalang suntingan (hanya paparan atribut Wyse 50 yang dimodelkan). Tiada paparan halaman dan tiada cetakan.
-- Pada mod Wyse 50, atribut cookie hanya sampai hujung baris yang sama.
+- Pada mod Wyse 50 (cookie), atribut cookie hanya sampai hujung baris yang sama.
 - Aksara dipaparkan sebagai ISO-8859-1 (satu bait satu aksara). Set aksara grafik (kotak dan garisan) dipetakan ikut jadual terminfo wy50 dan wy60.
 - SSH: kunci hos dipercayai pada sambungan pertama (trust on first use) dan sambungan ditolak jika kunci berubah. Tiada pengesahan dengan kunci peribadi, hanya kata laluan.
 

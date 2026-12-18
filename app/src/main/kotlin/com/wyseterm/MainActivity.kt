@@ -43,8 +43,8 @@ class MainActivity : Activity() {
     private lateinit var sshOnly: List<View>
 
     private val sizes = listOf(80 to 24, 132 to 24, 80 to 25, 132 to 25)
-    private val emulations = listOf("Wyse 60", "Wyse 50")
-    private val defaultTermNames = setOf("wyse60", "wyse50", "wy60", "wy50")
+    private val emulations = listOf("Wyse 60", "Wyse 50", "Wyse 50 (cookie)")
+    private val defaultTermNames = setOf("wyse60", "wyse50", "wy60", "wy50", "wyse50-mc", "wy50-mc")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -134,7 +134,7 @@ class MainActivity : Activity() {
                     return
                 }
                 if (termName.text.toString().trim().lowercase() in defaultTermNames) {
-                    termName.setText(if (pos == 0) "wyse60" else "wyse50")
+                    termName.setText(if (pos == 0) "wyse60" else if (pos == 1) "wyse50" else "wyse50-mc")
                 }
             }
 
@@ -158,7 +158,11 @@ class MainActivity : Activity() {
             return
         }
         val (cols, rows) = sizes[size.selectedItemPosition]
-        val mode = if (emulation.selectedItemPosition == 0) WyseMode.WYSE60 else WyseMode.WYSE50
+        val mode = when (emulation.selectedItemPosition) {
+            0 -> WyseMode.WYSE60
+            1 -> WyseMode.WYSE50
+            else -> WyseMode.WYSE50_COOKIE
+        }
         val term = termName.text.toString().trim().ifEmpty { if (mode == WyseMode.WYSE60) "wyse60" else "wyse50" }
 
         prefs.edit()
