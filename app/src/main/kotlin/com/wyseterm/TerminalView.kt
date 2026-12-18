@@ -23,7 +23,8 @@ class TerminalView(context: Context) : View(context) {
     var emulator: WyseEmulator? = null
     var onSend: ((ByteArray) -> Unit)? = null
     var onModifiersChanged: (() -> Unit)? = null
-    var backspaceSendsDel = false
+    /** 0 = BS then ^X (erases in Informix 4GL), 1 = BS only, 2 = DEL. */
+    var backspaceMode = 0
     var foreground: Int = 0xFFE6E6E6.toInt()
 
     /** One-shot modifiers armed from the on-screen key bar. */
@@ -206,7 +207,13 @@ class TerminalView(context: Context) : View(context) {
         send(WyseKeys.function(n, shifted))
     }
 
-    fun sendBackspace() = send(if (backspaceSendsDel) WyseKeys.DEL_ASCII else WyseKeys.BACKSPACE)
+    fun sendBackspace() = send(backspaceBytes())
+
+    private fun backspaceBytes(): ByteArray = when (backspaceMode) {
+        1 -> WyseKeys.BACKSPACE
+        2 -> WyseKeys.DEL_ASCII
+        else -> byteArrayOf(0x08, 0x18)
+    }
 
     /** Returns true when the key was turned into terminal input. */
     fun handleKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -217,7 +224,7 @@ class TerminalView(context: Context) : View(context) {
             KeyEvent.KEYCODE_DPAD_RIGHT -> WyseKeys.RIGHT
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> WyseKeys.ENTER
             KeyEvent.KEYCODE_TAB -> if (event.isShiftPressed) WyseKeys.BACK_TAB else WyseKeys.TAB
-            KeyEvent.KEYCODE_DEL -> if (backspaceSendsDel) WyseKeys.DEL_ASCII else WyseKeys.BACKSPACE
+            KeyEvent.KEYCODE_DEL -> backspaceBytes()
             KeyEvent.KEYCODE_FORWARD_DEL -> WyseKeys.DELETE_CHAR
             KeyEvent.KEYCODE_ESCAPE -> WyseKeys.ESCAPE
             KeyEvent.KEYCODE_MOVE_HOME -> WyseKeys.HOME

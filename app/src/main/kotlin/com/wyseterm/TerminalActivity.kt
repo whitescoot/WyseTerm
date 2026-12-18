@@ -44,7 +44,7 @@ class TerminalActivity : Activity() {
         buildUi(cfg)
 
         term.emulator = s.emulator
-        term.backspaceSendsDel = cfg.backspaceSendsDel
+        term.backspaceMode = cfg.backspaceMode
         term.foreground = COLOR_VALUES[cfg.colorScheme.coerceIn(0, COLOR_VALUES.lastIndex)]
         term.onSend = { bytes -> s.send(bytes) }
         term.onModifiersChanged = { updateModifierButtons() }

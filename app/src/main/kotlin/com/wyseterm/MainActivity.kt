@@ -39,7 +39,7 @@ class MainActivity : Activity() {
     private lateinit var size: Spinner
     private lateinit var colour: Spinner
     private lateinit var legacy: CheckBox
-    private lateinit var backspaceDel: CheckBox
+    private lateinit var backspaceMode: Spinner
     private lateinit var sshOnly: List<View>
 
     private val sizes = listOf(80 to 24, 132 to 24, 80 to 25, 132 to 25)
@@ -104,11 +104,16 @@ class MainActivity : Activity() {
         colour = spinner(COLOR_NAMES.toList(), prefs.getInt("colour", 1))
         form.addView(colour)
 
-        backspaceDel = CheckBox(this).apply {
-            text = "Kekunci Backspace hantar DEL (0x7F) dan bukan BS (0x08)"
-            isChecked = prefs.getBoolean("bsdel", false)
-        }
-        form.addView(backspaceDel)
+        form.addView(label("Kekunci Backspace"))
+        backspaceMode = spinner(
+            listOf(
+                "Padam aksara (^H lalu ^X, untuk Informix 4GL)",
+                "Hantar BS sahaja (^H, gerak ke kiri)",
+                "Hantar DEL (0x7F)",
+            ),
+            prefs.getInt("bsmode", 0),
+        )
+        form.addView(backspaceMode)
 
         val connect = Button(this).apply {
             text = "Sambung"
@@ -175,7 +180,7 @@ class MainActivity : Activity() {
             .putInt("size", size.selectedItemPosition)
             .putInt("colour", colour.selectedItemPosition)
             .putBoolean("legacy", legacy.isChecked)
-            .putBoolean("bsdel", backspaceDel.isChecked)
+            .putInt("bsmode", backspaceMode.selectedItemPosition)
             .apply()
 
         val transport: Transport = if (useSsh) {
@@ -203,7 +208,7 @@ class MainActivity : Activity() {
                 ssh = useSsh,
                 mode = mode,
                 colorScheme = colour.selectedItemPosition,
-                backspaceSendsDel = backspaceDel.isChecked,
+                backspaceMode = backspaceMode.selectedItemPosition,
                 legacySsh = legacy.isChecked,
             ),
         )

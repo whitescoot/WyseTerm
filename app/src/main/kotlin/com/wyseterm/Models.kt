@@ -10,7 +10,7 @@ data class ConnectionSettings(
     val ssh: Boolean,
     val mode: WyseMode,
     val colorScheme: Int,
-    val backspaceSendsDel: Boolean,
+    val backspaceMode: Int, // 0 = BS then ^X (erase), 1 = BS only, 2 = DEL
     val legacySsh: Boolean,
 )
 
