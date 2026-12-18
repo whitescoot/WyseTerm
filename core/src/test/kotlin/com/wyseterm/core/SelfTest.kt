@@ -1,0 +1,359 @@
+package com.wyseterm.core
+
+import java.net.ServerSocket
+import kotlin.system.exitProcess
+
+/**
+ * Dependency-free tests. Run with `./gradlew :core:selfTest`.
+ * (Plain main() instead of JUnit so it also runs where Maven Central is unreachable.)
+ */
+private var failures = 0
+private var checks = 0
+
+private fun check(name: String, ok: Boolean, detail: String = "") {
+    checks++
+    if (!ok) {
+        failures++
+        println("FAIL  $name ${if (detail.isNotEmpty()) "-> $detail" else ""}")
+    }
+}
+
+private fun eq(name: String, actual: Any?, expected: Any?) = check(name, actual == expected, "got <$actual> expected <$expected>")
+
+private fun WyseEmulator.put(s: String) = feed(s.toByteArray(Charsets.ISO_8859_1))
+
+private fun Snapshot.line(r: Int) = String(chars, r * cols, cols).trimEnd()
+
+private fun Snapshot.attrAt(r: Int, c: Int) = attrs[r * cols + c]
+
+private const val E = "\u001B"
+
+/** ESC = row col, the Wyse direct cursor address (both offset by 0x20). */
+private fun at(r: Int, c: Int) = "$E=" + (0x20 + r).toChar() + (0x20 + c).toChar()
+
+fun main() {
+    basicText()
+    cursorMovement()
+    erasing()
+    insertDelete()
+    scrolling()
+    wrapping()
+    tabsAndTabStops()
+    attributesWyse60()
+    attributesWyse50Cookies()
+    statusLine()
+    cursorAndScreenModes()
+    unknownSequences()
+    keys()
+    telnetFilter()
+    telnetLoopback()
+
+    println("$checks checks, $failures failures")
+    if (failures > 0) exitProcess(1)
+}
+
+private fun basicText() {
+    val e = WyseEmulator()
+    e.put("Hello\r\nWorld")
+    val s = e.snapshot()
+    eq("text line 0", s.line(0), "Hello")
+    eq("text line 1", s.line(1), "World")
+    eq("cursor after text", s.cursorRow to s.cursorCol, 1 to 5)
+}
+
+private fun cursorMovement() {
+    val e = WyseEmulator()
+    e.put(at(5, 11))
+    var s = e.snapshot()
+    eq("ESC = row/col", s.cursorRow to s.cursorCol, 5 to 11)
+    e.put("\u000B") // up
+    e.put("\u0008") // left
+    e.put("\u000C\u000C") // right x2
+    s = e.snapshot()
+    eq("up/left/right", s.cursorRow to s.cursorCol, 4 to 12)
+    e.put("\u001E")
+    s = e.snapshot()
+    eq("home", s.cursorRow to s.cursorCol, 0 to 0)
+    e.put("${E}=\u007F\u007F") // out of range clamps
+    s = e.snapshot()
+    eq("clamp", s.cursorRow to s.cursorCol, 23 to 79)
+    e.put(at(0, 0) + "\u0008")
+    s = e.snapshot()
+    eq("backspace at 0,0 stays", s.cursorRow to s.cursorCol, 0 to 0)
+    e.put("\r\n\u0008")
+    s = e.snapshot()
+    eq("backspace wraps to previous line end", s.cursorRow to s.cursorCol, 0 to 79)
+    e.put("xyz\u001A")
+    s = e.snapshot()
+    eq("^Z homes", s.cursorRow to s.cursorCol, 0 to 0)
+    eq("^Z clears", s.line(0), "")
+}
+
+private fun erasing() {
+    val e = WyseEmulator()
+    e.put("AAAAAAAAAA\r\nBBBBBBBBBB\r\nCCCCCCCCCC")
+    e.put("${E}=\"%") // row 2, col 5 ... (0x22-0x20=2, 0x25-0x20=5)
+    e.put("${E}T")
+    eq("erase to eol", e.snapshot().line(2), "CCCCC")
+    e.put("${E}=! ${E}Y") // row 1, col 0
+    val s = e.snapshot()
+    eq("erase to eos clears rest of line", s.line(1), "")
+    eq("erase to eos clears below", s.line(2), "")
+    eq("erase to eos keeps above", s.line(0), "AAAAAAAAAA")
+    e.put("${E}+")
+    eq("ESC + clears", e.snapshot().line(0), "")
+}
+
+private fun insertDelete() {
+    val e = WyseEmulator()
+    e.put("one\r\ntwo\r\nthree")
+    e.put(at(0, 0) + "${E}E") // insert line at row 0
+    var s = e.snapshot()
+    eq("insert line 0", s.line(0), "")
+    eq("insert line 1", s.line(1), "one")
+    eq("insert line 3", s.line(3), "three")
+    e.put("${E}R")
+    s = e.snapshot()
+    eq("delete line", s.line(0), "one")
+    e.put(at(0, 0) + "${E}Q")
+    eq("insert char", e.snapshot().line(0), " one")
+    e.put("${E}W")
+    eq("delete char", e.snapshot().line(0), "one")
+    e.put(at(0, 0) + "${E}qXY")
+    eq("insert mode", e.snapshot().line(0), "XYone")
+    e.put("${E}r" + at(0, 0) + "ZZ")
+    eq("overwrite after exit insert", e.snapshot().line(0), "ZZone")
+}
+
+private fun scrolling() {
+    val e = WyseEmulator(10, 3)
+    e.put("a\r\nb\r\nc\r\nd")
+    var s = e.snapshot()
+    eq("scroll up row0", s.line(0), "b")
+    eq("scroll up row2", s.line(2), "d")
+    e.put(at(0, 0) + "${E}j")
+    s = e.snapshot()
+    eq("reverse index scrolls down at top", s.line(0), "")
+    eq("reverse index keeps content", s.line(1), "b")
+}
+
+private fun wrapping() {
+    val e = WyseEmulator(5, 3)
+    e.put("ABCDEFG")
+    var s = e.snapshot()
+    eq("wrap row0", s.line(0), "ABCDE")
+    eq("wrap row1", s.line(1), "FG")
+    // Writing the very last cell of the screen must not scroll until another character arrives.
+    val f = WyseEmulator(3, 2)
+    f.put("abcdef")
+    s = f.snapshot()
+    eq("no early scroll row0", s.line(0), "abc")
+    eq("no early scroll row1", s.line(1), "def")
+    f.put("g")
+    s = f.snapshot()
+    eq("scroll on next char", s.line(0), "def")
+    eq("scroll on next char row1", s.line(1), "g")
+}
+
+private fun tabsAndTabStops() {
+    val e = WyseEmulator()
+    e.put("\tX")
+    eq("default tab 8", e.snapshot().chars[8], 'X')
+    e.put("${E}0" + at(0, 0) + "\t")
+    eq("no stops goes to last col", e.snapshot().cursorCol, 79)
+    e.put(at(0, 2) + "${E}1" + at(0, 0) + "\t")
+    eq("custom tab stop", e.snapshot().cursorCol, 2)
+    e.put("\t")
+    eq("last col after custom stop", e.snapshot().cursorCol, 79)
+    e.put("${E}I")
+    eq("back tab", e.snapshot().cursorCol, 2)
+    e.put("${E}2" + "\t")
+    eq("cleared stop", e.snapshot().cursorCol, 79)
+}
+
+private fun attributesWyse60() {
+    val e = WyseEmulator(mode = WyseMode.WYSE60)
+    e.put("${E}G4rev${E}G0 ${E}G8ul${E}G2${E}G0x")
+    val s = e.snapshot()
+    eq("W60 reverse", s.attrAt(0, 0), Attr.REVERSE)
+    eq("W60 reverse text", s.line(0).take(3), "rev")
+    eq("W60 normal after G0", s.attrAt(0, 3), 0)
+    eq("W60 underline", s.attrAt(0, 4), Attr.UNDERLINE)
+    eq("W60 cell after reset", s.attrAt(0, 6), 0)
+    val d = WyseEmulator(mode = WyseMode.WYSE60)
+    d.put("${E}Gpx${E}G<y${E}G3z")
+    val t = d.snapshot()
+    eq("W60 dim", t.attrAt(0, 0), Attr.DIM)
+    eq("W60 reverse+underline", t.attrAt(0, 1), Attr.REVERSE or Attr.UNDERLINE)
+    eq("W60 blink+blank", t.attrAt(0, 2), Attr.BLINK or Attr.BLANK)
+}
+
+private fun attributesWyse50Cookies() {
+    val e = WyseEmulator(mode = WyseMode.WYSE50)
+    e.put("ab${E}G4cd${E}G0ef")
+    val s = e.snapshot()
+    eq("W50 cookie takes a cell", s.line(0), "ab cd ef")
+    eq("W50 before cookie normal", s.attrAt(0, 1), 0)
+    eq("W50 cookie cell itself is plain", s.attrAt(0, 2), 0)
+    eq("W50 after cookie reverse", s.attrAt(0, 3), Attr.REVERSE)
+    eq("W50 reverse ends at next cookie", s.attrAt(0, 4), Attr.REVERSE)
+    eq("W50 normal after G0 cookie", s.attrAt(0, 6), 0)
+    // A cookie never reaches into the next row.
+    e.put("${E}G4")
+    e.put(at(1, 3) + "zz")
+    eq("W50 attrs do not leak to next row", e.snapshot().attrAt(1, 3), 0)
+    // Text written after a cookie inherits it, even when positioned by cursor addressing.
+    e.put(at(2, 0) + "${E}G8" + at(2, 4) + "u")
+    eq("W50 addressed text inherits cookie", e.snapshot().attrAt(2, 4), Attr.UNDERLINE)
+}
+
+private fun statusLine() {
+    val e = WyseEmulator()
+    e.put("A${E}Fhost message\rB")
+    val s = e.snapshot()
+    eq("status text stored", s.statusLine, "host message")
+    eq("status text not on screen", s.line(0), "AB")
+    val f = WyseEmulator()
+    f.put("${E}z(clear me\rQ")
+    eq("ESC z", f.snapshot().statusLine, "clear me")
+    eq("ESC z after text", f.snapshot().line(0), "Q")
+    // Runaway: no CR for a long time must not swallow output forever.
+    val g = WyseEmulator()
+    g.put("${E}F" + "x".repeat(300) + "OK")
+    check("runaway status recovers", g.snapshot().line(0).isNotEmpty())
+}
+
+private fun cursorAndScreenModes() {
+    val e = WyseEmulator()
+    e.put("${E}`0")
+    check("cursor hidden", !e.snapshot().cursorVisible)
+    e.put("${E}`1")
+    check("cursor shown", e.snapshot().cursorVisible)
+    e.put("${E}`8")
+    check("screen reverse", e.snapshot().reverseScreen)
+    e.put("${E}`9")
+    check("screen normal", !e.snapshot().reverseScreen)
+    var bells = 0
+    e.onBell = { bells++ }
+    e.put("\u0007\u0007")
+    eq("bell", bells, 2)
+}
+
+private fun unknownSequences() {
+    val e = WyseEmulator()
+    e.put("${E}~x")
+    check("unknown ESC recorded", e.unknownSequences().isNotEmpty())
+    e.put(at(3, 3) + "${E}G")
+    e.put(at(1, 2)) // a new ESC interrupts the pending ESC G and still takes effect
+    eq("interrupted sequence resyncs", e.snapshot().cursorRow to e.snapshot().cursorCol, 1 to 2)
+}
+
+private fun keys() {
+    eq("F1", WyseKeys.function(1).toList(), listOf<Byte>(1, 0x40, 13))
+    eq("F10", WyseKeys.function(10).toList(), listOf<Byte>(1, 0x49, 13))
+    eq("F16", WyseKeys.function(16).toList(), listOf<Byte>(1, 0x4F, 13))
+    eq("Shift F1", WyseKeys.function(1, shift = true).toList(), listOf<Byte>(1, 0x50, 13))
+    eq("Shift F16", WyseKeys.function(16, shift = true).toList(), listOf<Byte>(1, 0x5F, 13))
+    eq("up", WyseKeys.UP.toList(), listOf<Byte>(0x0B))
+    eq("ctrl-c", WyseKeys.control('c')?.toList(), listOf<Byte>(3))
+    eq("ctrl-?", WyseKeys.control('1'), null)
+    check("F17 rejected", runCatching { WyseKeys.function(17) }.isFailure)
+}
+
+private fun telnetFilter() {
+    val f = TelnetFilter("wyse60", 80, 24)
+    val offers = f.initialOffers().map { it.toInt() and 0xFF }
+    eq("initial offers", offers, listOf(255, 251, 24, 255, 251, 31))
+
+    // Server: DO TTYPE, DO NAWS (already offered -> no duplicate WILL, but NAWS data follows), WILL ECHO, WILL SGA, DO 99
+    val input = byteArrayOf(
+        -1, 253.toByte(), 24, -1, 253.toByte(), 31, -1, 251.toByte(), 1, -1, 251.toByte(), 3, -1, 253.toByte(), 99,
+    )
+    val data = f.process(input, input.size)
+    eq("negotiation yields no data", data.size, 0)
+    val r = f.drainResponses().map { it.toInt() and 0xFF }
+    check("replies DO ECHO", containsSeq(r, listOf(255, 253, 1)))
+    check("replies DO SGA", containsSeq(r, listOf(255, 253, 3)))
+    check("refuses unknown option", containsSeq(r, listOf(255, 252, 99)))
+    check("sends NAWS 80x24", containsSeq(r, listOf(255, 250, 31, 0, 80, 0, 24, 255, 240)))
+    check("no duplicate WILL TTYPE", !containsSeq(r, listOf(255, 251, 24)))
+
+    // Terminal type request
+    val sbSend = byteArrayOf(-1, 250.toByte(), 24, 1, -1, 240.toByte())
+    f.process(sbSend, sbSend.size)
+    val t = f.drainResponses().map { it.toInt() and 0xFF }
+    val expected = listOf(255, 250, 24, 0) + "wyse60".map { it.code } + listOf(255, 240)
+    eq("terminal type reply", t, expected)
+
+    // Data handling: escaped IAC, CR NUL, plain CR LF
+    val mixed = byteArrayOf(0x41, -1, -1, 0x0D, 0, 0x42, 0x0D, 0x0A, 0x43)
+    val d = f.process(mixed, mixed.size)
+    eq("data decode", d.map { it.toInt() and 0xFF }, listOf(0x41, 0xFF, 0x0D, 0x42, 0x0D, 0x0A, 0x43))
+
+    // Split across reads
+    val p1 = byteArrayOf(0x41, -1)
+    val p2 = byteArrayOf(-1, 0x42)
+    val joined = f.process(p1, p1.size) + f.process(p2, p2.size)
+    eq("IAC split across reads", joined.map { it.toInt() and 0xFF }, listOf(0x41, 0xFF, 0x42))
+
+    // Encoding
+    eq(
+        "encode",
+        f.encode(byteArrayOf(0x41, -1, 0x0D)).map { it.toInt() and 0xFF },
+        listOf(0x41, 0xFF, 0xFF, 0x0D, 0x00),
+    )
+    val resized = f.resize(132, 24).map { it.toInt() and 0xFF }
+    eq("resize sends NAWS", resized, listOf(255, 250, 31, 0, 132, 0, 24, 255, 240))
+}
+
+private fun containsSeq(hay: List<Int>, needle: List<Int>): Boolean {
+    for (i in 0..hay.size - needle.size) if (hay.subList(i, i + needle.size) == needle) return true
+    return false
+}
+
+/** Real socket round trip: server negotiates, sends a Wyse screen, expects the typed reply. */
+private fun telnetLoopback() {
+    val server = ServerSocket(0)
+    val received = java.io.ByteArrayOutputStream()
+    val t = Thread {
+        server.accept().use { c ->
+            val o = c.getOutputStream()
+            val i = c.getInputStream()
+            o.write(byteArrayOf(-1, 253.toByte(), 24)) // DO TTYPE
+            o.write(byteArrayOf(-1, 250.toByte(), 24, 1, -1, 240.toByte())) // SB TTYPE SEND
+            o.write("${E}=\"#HELLO\r\n".toByteArray(Charsets.ISO_8859_1))
+            o.flush()
+            Thread.sleep(200)
+            val buf = ByteArray(256)
+            c.soTimeout = 500
+            try {
+                while (true) {
+                    val n = i.read(buf)
+                    if (n < 0) break
+                    synchronized(received) { received.write(buf, 0, n) }
+                }
+            } catch (_: java.net.SocketTimeoutException) {
+            }
+        }
+    }
+    t.start()
+
+    val emu = WyseEmulator()
+    val tr = TelnetTransport("127.0.0.1", server.localPort, "wyse60", 80, 24)
+    val session = TerminalSession(tr, emu)
+    var connected = false
+    session.onConnected = { connected = true }
+    session.start()
+    Thread.sleep(400)
+    session.send(WyseKeys.function(2))
+    Thread.sleep(300)
+    session.close()
+    t.join(2000)
+    server.close()
+
+    check("loopback connected", connected)
+    eq("loopback screen", emu.snapshot().line(2).trimStart(), "HELLO")
+    val got = synchronized(received) { received.toByteArray().map { it.toInt() and 0xFF } }
+    check("loopback sent terminal type", containsSeq(got, listOf(255, 250, 24, 0) + "wyse60".map { it.code } + listOf(255, 240)))
+    check("loopback sent F2 as SOH A CR NUL", containsSeq(got, listOf(1, 0x41, 13, 0)))
+}
