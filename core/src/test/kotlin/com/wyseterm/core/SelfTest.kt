@@ -50,6 +50,7 @@ fun main() {
     telnetLoopback()
     crLfStream()
     byteDump()
+    hostCommand()
     ftpClient()
 
     println("$checks checks, $failures failures")
@@ -317,6 +318,16 @@ private fun graphicsAndNewCodes() {
     eq("wy50 per-char reverse", fs.attrAt(0, 1), Attr.REVERSE)
     eq("wy50 per-char reverse 2", fs.attrAt(0, 2), Attr.REVERSE)
     eq("wy50 per-char normal after", fs.attrAt(0, 3), 0)
+}
+
+private fun hostCommand() {
+    val e = WyseEmulator(mode = WyseMode.WYSE50)
+    e.put("${E}&oFSetPropNow(158,\"/home/dev/afiq\");AppRedraw();\r #FAIS> ")
+    eq("ESC & o ... CR is swallowed", e.snapshot().line(0), " #FAIS>")
+    eq("ESC & o is not reported unknown", e.unknownSequences().size, 0)
+    val f = WyseEmulator(mode = WyseMode.WYSE50)
+    f.put("a${E}&bc")
+    eq("plain ESC & keeps following text", f.snapshot().line(0), "abc")
 }
 
 private fun byteDump() {

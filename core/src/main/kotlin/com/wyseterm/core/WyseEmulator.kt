@@ -30,7 +30,7 @@ class WyseEmulator(
     rows: Int = 24,
     @Volatile var mode: WyseMode = WyseMode.WYSE60,
 ) {
-    private enum class St { GROUND, ESC, CUP_ROW, CUP_COL, ATTR, BACKTICK, STATUS_SEL, STATUS_TEXT, GFX50, CCMD, SKIP, ADDR }
+    private enum class St { GROUND, ESC, CUP_ROW, CUP_COL, ATTR, BACKTICK, STATUS_SEL, STATUS_TEXT, GFX50, CCMD, SKIP, ADDR, AMP, HOSTCMD }
 
     companion object {
         /** wy50 alternate character set (ESC H 0x02 on, ESC H 0x03 off): terminal byte -> glyph. */
@@ -205,6 +205,21 @@ class WyseEmulator(
                     else -> noteUnknown("ESC c " + printable(b))
                 }
             }
+            St.AMP -> {
+                // "ESC & o ... CR" is a host command for the terminal program (seen from HP-UX prompts,
+                // e.g. ESC & o F SetPropNow(...);AppRedraw(); CR). It is not text and is swallowed.
+                if (b == 'o'.code) {
+                    skipLeft = 0
+                    st = St.HOSTCMD
+                } else {
+                    st = St.GROUND // plain ESC & (protect submode): nothing to draw
+                    process(b)
+                }
+            }
+            St.HOSTCMD -> {
+                skipLeft++
+                if (b == 0x0D || skipLeft > 300) st = St.GROUND
+            }
             St.SKIP -> {
                 skipLeft--
                 if (skipLeft <= 0) st = St.GROUND
@@ -286,6 +301,7 @@ class WyseEmulator(
             '1' -> tabs[screen.col] = true
             '2' -> tabs[screen.col] = false
             '0', '3' -> tabs.fill(false)
+            '&' -> st = St.AMP
             ')' -> protectOn = true
             '(' -> protectOn = false
             // Setup commands that take one parameter character: accepted and ignored.
