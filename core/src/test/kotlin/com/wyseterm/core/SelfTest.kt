@@ -44,6 +44,7 @@ fun main() {
     statusLine()
     cursorAndScreenModes()
     unknownSequences()
+    graphicsAndNewCodes()
     keys()
     telnetFilter()
     telnetLoopback()
@@ -241,11 +242,69 @@ private fun cursorAndScreenModes() {
 
 private fun unknownSequences() {
     val e = WyseEmulator()
-    e.put("${E}~x")
+    e.put("${E}%")
     check("unknown ESC recorded", e.unknownSequences().isNotEmpty())
     e.put(at(3, 3) + "${E}G")
     e.put(at(1, 2)) // a new ESC interrupts the pending ESC G and still takes effect
     eq("interrupted sequence resyncs", e.snapshot().cursorRow to e.snapshot().cursorCol, 1 to 2)
+}
+
+
+/** Codes found in the ncurses terminfo entries for wy50, wy50-mc, wy60 and wy60-w. */
+private fun graphicsAndNewCodes() {
+    // wy50 graphics: ESC H 0x02 on, ESC H 0x03 off (the screen from a real wy50-mc host).
+    val g = WyseEmulator(mode = WyseMode.WYSE50)
+    g.put("${E}H\u00022:::3${E}H\u0003 txt ${E}H\u00021:::5${E}H\u0003")
+    eq("wy50 graphics box line", g.snapshot().line(0), "\u250C\u2500\u2500\u2500\u2510 txt \u2514\u2500\u2500\u2500\u2518")
+    g.put(at(1, 0) + "${E}H\u00026${E}H\u0003x")
+    eq("wy50 vertical bar then text", g.snapshot().line(1), "\u2502x")
+    g.put(at(2, 0) + "${E}H\u000240819${E}H\u0003")
+    eq("wy50 junctions", g.snapshot().line(2), "\u251C\u252C\u253C\u2514\u2524")
+
+    // wy60 graphics: ESC c E on, ESC c D off.
+    val h = WyseEmulator(mode = WyseMode.WYSE60)
+    h.put("${E}cEZDD?${E}cD Z")
+    eq("wy60 graphics", h.snapshot().line(0), "\u250C\u2500\u2500\u2510 Z")
+    h.put(at(1, 0) + "${E}cE3C4${E}cD")
+    eq("wy60 vertical and tees", h.snapshot().line(1), "\u2502\u251C\u2524")
+
+    // ESC { is home on wy60.
+    val m = WyseEmulator()
+    m.put(at(5, 5) + "${E}{")
+    eq("ESC { homes", m.snapshot().cursorRow to m.snapshot().cursorCol, 0 to 0)
+
+    // Setup commands with parameter characters must not leak onto the screen.
+    val n = WyseEmulator()
+    n.put("${E}cB0${E}cC1${E}c20${E}c21${E}d\$${E}d/${E}e1${E}wJ${E}w1${E}~!${E}A10${E}A11${E}'${E}O${E}l")
+    n.put("OK")
+    eq("parameter characters are swallowed", n.snapshot().line(0), "OK")
+    check("none of them are unknown", n.unknownSequences().isEmpty())
+
+    // ESC a row R col C (wy60-w style addressing, 1-based).
+    val a = WyseEmulator()
+    a.put("${E}a12R40C")
+    eq("ESC a address", a.snapshot().cursorRow to a.snapshot().cursorCol, 11 to 39)
+
+    // Host switches column mode: ESC ` ; = 132, ESC ` : = 80.
+    val w = WyseEmulator()
+    w.put("${E}`;")
+    eq("132 columns", w.cols, 132)
+    w.put("${E}`:")
+    eq("80 columns", w.cols, 80)
+
+    // Plain wy50 protect attribute: ESC ` 6 ESC ) = reverse, ESC ( = normal.
+    val p = WyseEmulator(mode = WyseMode.WYSE50)
+    p.put("${E}`6${E})AB${E}(CD")
+    val ps = p.snapshot()
+    eq("protect text is reverse", ps.attrAt(0, 0), Attr.REVERSE)
+    eq("protect ends", ps.attrAt(0, 2), 0)
+    eq("protect takes no cell", ps.line(0), "ABCD")
+    p.put("${E}`7")
+    eq("last protect attribute applies to all protected text", p.snapshot().attrAt(0, 0), Attr.DIM)
+    // Wyse 60 ignores the protect display attribute (ESC G does the work there).
+    val q = WyseEmulator(mode = WyseMode.WYSE60)
+    q.put("${E}`6${E})AB")
+    eq("wy60 protect not highlighted", q.snapshot().attrAt(0, 0), 0)
 }
 
 private fun keys() {
@@ -255,6 +314,7 @@ private fun keys() {
     eq("Shift F1", WyseKeys.function(1, shift = true).toList(), listOf<Byte>(1, 0x50, 13))
     eq("Shift F16", WyseKeys.function(16, shift = true).toList(), listOf<Byte>(1, 0x5F, 13))
     eq("up", WyseKeys.UP.toList(), listOf<Byte>(0x0B))
+    eq("insert key is ESC Q", WyseKeys.INSERT.toList(), listOf<Byte>(0x1B, 'Q'.code.toByte()))
     eq("ctrl-c", WyseKeys.control('c')?.toList(), listOf<Byte>(3))
     eq("ctrl-?", WyseKeys.control('1'), null)
     check("F17 rejected", runCatching { WyseKeys.function(17) }.isFailure)

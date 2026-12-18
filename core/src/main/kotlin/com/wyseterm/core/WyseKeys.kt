@@ -19,7 +19,7 @@ object WyseKeys {
     val ESCAPE = byteArrayOf(ESC)
 
     val BACK_TAB = byteArrayOf(ESC, 'I'.code.toByte())
-    val INSERT = byteArrayOf(ESC, 'q'.code.toByte())
+    val INSERT = byteArrayOf(ESC, 'Q'.code.toByte()) // kich1
     val DELETE_CHAR = byteArrayOf(ESC, 'W'.code.toByte())
     val INSERT_LINE = byteArrayOf(ESC, 'E'.code.toByte())
     val DELETE_LINE = byteArrayOf(ESC, 'R'.code.toByte())

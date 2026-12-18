@@ -113,7 +113,8 @@ class TerminalView(context: Context) : View(context) {
                 var textColor = if (reverse) bg else fg
                 if (a and Attr.DIM != 0) textColor = (textColor and 0x00FFFFFF) or (0x99 shl 24)
                 paint.color = textColor
-                if (snap.chars[i] != ' ') {
+                val ch = snap.chars[i]
+                if (ch != ' ' && !drawGraphic(canvas, ch, x, y, cellW, cellH, textColor)) {
                     canvas.drawText(snap.chars, i, 1, x, y - fm.ascent, paint)
                 }
                 if (a and Attr.UNDERLINE != 0) {
@@ -121,6 +122,51 @@ class TerminalView(context: Context) : View(context) {
                 }
             }
         }
+    }
+
+
+    /**
+     * Draws the Wyse line-drawing characters ourselves so borders are crisp and join without gaps
+     * whatever the system monospace font contains. Returns false for characters it does not handle.
+     */
+    private fun drawGraphic(canvas: Canvas, ch: Char, x: Float, y: Float, w: Float, h: Float, color: Int): Boolean {
+        var l = false
+        var r = false
+        var u = false
+        var d = false
+        when (ch) {
+            '\u2500' -> { l = true; r = true }
+            '\u2502' -> { u = true; d = true }
+            '\u250C' -> { r = true; d = true }
+            '\u2510' -> { l = true; d = true }
+            '\u2514' -> { r = true; u = true }
+            '\u2518' -> { l = true; u = true }
+            '\u251C' -> { u = true; d = true; r = true }
+            '\u2524' -> { u = true; d = true; l = true }
+            '\u252C' -> { l = true; r = true; d = true }
+            '\u2534' -> { l = true; r = true; u = true }
+            '\u253C' -> { l = true; r = true; u = true; d = true }
+            '\u2588' -> {
+                fill.color = color
+                canvas.drawRect(x, y, x + w, y + h, fill)
+                return true
+            }
+            '\u2592' -> {
+                fill.color = (color and 0x00FFFFFF) or (0x66 shl 24)
+                canvas.drawRect(x, y, x + w, y + h, fill)
+                return true
+            }
+            else -> return false
+        }
+        val t = maxOf(1.5f, h / 14f)
+        val cx = x + w / 2f
+        val cy = y + h / 2f
+        fill.color = color
+        if (l) canvas.drawRect(x, cy - t / 2f, cx + t / 2f, cy + t / 2f, fill)
+        if (r) canvas.drawRect(cx - t / 2f, cy - t / 2f, x + w, cy + t / 2f, fill)
+        if (u) canvas.drawRect(cx - t / 2f, y, cx + t / 2f, cy + t / 2f, fill)
+        if (d) canvas.drawRect(cx - t / 2f, cy - t / 2f, cx + t / 2f, y + h, fill)
+        return true
     }
 
     // ------------------------------------------------------------------ input

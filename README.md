@@ -38,6 +38,12 @@ Kod dari hos (disusun semula daripada entri terminfo `wy50` / `wy60`):
 | `ESC Q` / `ESC W` | Sisip / buang aksara |
 | `ESC q` / `ESC r` | Mod sisip hidup / mati |
 | `ESC j` | Reverse index |
+| `ESC H 0x02` / `ESC H 0x03` | Mod grafik Wyse 50 hidup / mati (kotak, garisan) |
+| `ESC c E` / `ESC c D` | Mod grafik Wyse 60 hidup / mati |
+| `ESC {` | Home (Wyse 60) |
+| `ESC a baris R lajur C` | Alamat kursor perpuluhan (skrin 132 lajur) |
+| ``ESC ` 6`` / ``ESC ` 7`` dengan `ESC )` / `ESC (` | Atribut "protect" Wyse 50 biasa: terbalik atau malap |
+| ``ESC ` :`` / ``ESC ` ;`` | Skrin 80 / 132 lajur |
 | `ESC 1` `2` `0` | Set tab / padam tab / padam semua tab; `ESC I` ialah back tab |
 | `ESC F ... CR`, `ESC z x ... CR` | Mesej hos pada bar status |
 | ``ESC ` 0`` / ``ESC ` 1`` | Kursor sembunyi / papar |
@@ -49,9 +55,9 @@ Kekunci ke hos: F1..F16 hantar `SOH @..O CR`, Shift+F1..F16 hantar `SOH P.._ CR`
 ## Had yang perlu anda tahu
 
 - **Kod Wyse disusun daripada terminfo, bukan manual Wyse.** Kod yang tidak dikenali diabaikan dan dicatat dalam `WyseEmulator.unknownSequences()`. Kalau skrin aplikasi anda rosak, itu petunjuk kod yang tertinggal. Beritahu saya kod tersebut dan saya tambah.
-- Tiada medan protect, tiada pertukaran 80/132 lajur oleh hos (pilih saiz pada skrin sambungan), tiada paparan halaman, tiada cetakan.
+- Medan protect tidak menghalang suntingan (hanya paparan atribut Wyse 50 yang dimodelkan). Tiada paparan halaman dan tiada cetakan.
 - Pada mod Wyse 50, atribut cookie hanya sampai hujung baris yang sama.
-- Aksara dipaparkan sebagai ISO-8859-1 (satu bait satu aksara). Set aksara grafik Wyse belum dipetakan.
+- Aksara dipaparkan sebagai ISO-8859-1 (satu bait satu aksara). Set aksara grafik (kotak dan garisan) dipetakan ikut jadual terminfo wy50 dan wy60.
 - SSH: kunci hos dipercayai pada sambungan pertama (trust on first use) dan sambungan ditolak jika kunci berubah. Tiada pengesahan dengan kunci peribadi, hanya kata laluan.
 
 ## Ujian
@@ -62,4 +68,4 @@ Teras (`core/`) ialah Kotlin biasa tanpa kebergantungan Android, dan ada ujian t
 ./gradlew :core:selfTest
 ```
 
-Ujian ini telah dijalankan semasa projek dibina (93 semakan lulus). Bahagian Android (`app/`: skrin, papan kekunci, SSH melalui JSch) **belum dikompil atau diuji** kerana persekitaran pembinaan tiada Android SDK. Jika ada ralat kompil, hantarkan mesejnya.
+Aplikasi Android (`app/`) dikompil oleh GitHub Actions (`.github/workflows/build.yml`) pada setiap push. Paparan, papan kekunci dan SSH hanya boleh diuji pada peranti sebenar.

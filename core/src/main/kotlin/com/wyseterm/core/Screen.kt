@@ -13,6 +13,9 @@ object Attr {
      * apply to every cell to its right on the same row, until the next cookie.
      */
     const val COOKIE = 128
+
+    /** Cell was written while the host had "protect" switched on (ESC )); wy50 shows these with the protect attribute. */
+    const val PROTECT = 256
 }
 
 /** An immutable copy of the screen, safe to draw from the UI thread. */

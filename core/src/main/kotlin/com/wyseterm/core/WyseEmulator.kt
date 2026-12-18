@@ -1,34 +1,61 @@
 package com.wyseterm.core
 
 enum class WyseMode {
-    /** Attributes are "cookies": an ESC G occupies one blank cell (terminfo wy50, xmc#1). */
+    /**
+     * Wyse 50. Attributes set with ESC G are "magic cookies": the sequence occupies one blank cell and
+     * applies to the cells to its right on the same row (terminfo wy50-mc, xmc#1). The plain wy50
+     * "protect" attribute (ESC ` 6 / ESC ` 7 with ESC ) / ESC () is supported too.
+     */
     WYSE50,
 
-    /** Attributes are stored per character cell (terminfo wy60). */
+    /** Wyse 60. ESC G sets an attribute that is stored with each character (terminfo wy60). */
     WYSE60,
 }
 
 /**
  * Wyse 50 / Wyse 60 escape sequence interpreter.
  *
- * The command set is a practical subset reconstructed from the terminfo wy50/wy60 entries, not from
- * Wyse's manuals. Anything not recognised is skipped and recorded in [unknownSequences] so it can
- * be added later.
+ * The command set is reconstructed from the ncurses terminfo entries wy50, wy50-mc, wy60, wy60-w
+ * and wy60-25, not from Wyse's manuals. Anything not recognised is skipped and recorded in
+ * [unknownSequences] so it can be added later.
  */
 class WyseEmulator(
     cols: Int = 80,
     rows: Int = 24,
     @Volatile var mode: WyseMode = WyseMode.WYSE60,
 ) {
-    private enum class St { GROUND, ESC, CUP_ROW, CUP_COL, ATTR, BACKTICK, STATUS_SEL, STATUS_TEXT }
+    private enum class St { GROUND, ESC, CUP_ROW, CUP_COL, ATTR, BACKTICK, STATUS_SEL, STATUS_TEXT, GFX50, CCMD, SKIP, ADDR }
+
+    companion object {
+        /** wy50 alternate character set (ESC H 0x02 on, ESC H 0x03 off): terminal byte -> glyph. */
+        private val GFX50 = mapOf(
+            '5' to '\u2518', '3' to '\u2510', '2' to '\u250C', '1' to '\u2514', '8' to '\u253C',
+            ':' to '\u2500', '4' to '\u251C', '9' to '\u2524', '=' to '\u2534', '0' to '\u252C',
+            '6' to '\u2502', ';' to '\u2592',
+        )
+
+        /** wy60 alternate character set (ESC c E on, ESC c D off). */
+        private val GFX60 = mapOf(
+            'Y' to '\u2518', '?' to '\u2510', 'Z' to '\u250C', '@' to '\u2514', 'E' to '\u253C',
+            'D' to '\u2500', 'C' to '\u251C', '4' to '\u2524', 'A' to '\u2534', 'B' to '\u252C',
+            '3' to '\u2502', '2' to '\u2592', '1' to '\u2592', 'x' to '\u00B0', 'q' to '\u00B1',
+            'h' to '#', 'r' to '\u2265', 's' to '\u2264', 'c' to '\u03C0', '~' to '\u2022',
+            '[' to '\u2588', '/' to '\u2192', '.' to '\u2190',
+        )
+    }
 
     private val screen = Screen(cols, rows)
     private var st = St.GROUND
     private var cupRow = 0
+    private var skipLeft = 0
+    private val addrBuf = StringBuilder()
     private var curAttr = 0
     private var insertMode = false
     private var cursorVisible = true
     private var reverseScreen = false
+    private var graphics: Map<Char, Char>? = null
+    private var protectOn = false
+    private var protectAttr = 0
     private var statusLine = ""
     private val statusBuf = StringBuilder()
     private var tabs = BooleanArray(cols)
@@ -65,6 +92,9 @@ class WyseEmulator(
         insertMode = false
         cursorVisible = true
         reverseScreen = false
+        graphics = null
+        protectOn = false
+        protectAttr = 0
         statusLine = ""
         resetTabs()
     }
@@ -81,24 +111,26 @@ class WyseEmulator(
     @Synchronized
     fun statusText(): String = statusLine
 
-    /** Copy of the screen with Wyse 50 cookies resolved into per-cell attributes. */
+    /** Copy of the screen with cookies and the protect attribute resolved into per-cell attributes. */
     @Synchronized
     fun snapshot(): Snapshot {
         val c = screen.cols
         val r = screen.rows
         val outChars = screen.chars.copyOf()
         val outAttrs = IntArray(c * r)
+        val protectDisplay = if (mode == WyseMode.WYSE50) protectAttr else 0
         for (y in 0 until r) {
             var running = 0
             for (x in 0 until c) {
                 val i = y * c + x
                 val a = screen.attrs[i]
                 if (a and Attr.COOKIE != 0) {
-                    running = a and Attr.COOKIE.inv()
+                    running = a and (Attr.COOKIE or Attr.PROTECT).inv()
                     outChars[i] = ' '
                     outAttrs[i] = 0
                 } else {
-                    outAttrs[i] = a or running
+                    val protectBits = if (a and Attr.PROTECT != 0) protectDisplay else 0
+                    outAttrs[i] = (a and Attr.PROTECT.inv()) or running or protectBits
                 }
             }
         }
@@ -132,8 +164,8 @@ class WyseEmulator(
                 st = St.GROUND
             }
             St.BACKTICK -> {
-                backtick(b)
                 st = St.GROUND
+                backtick(b)
             }
             St.STATUS_SEL -> {
                 statusBuf.setLength(0)
@@ -147,6 +179,41 @@ class WyseEmulator(
                     statusBuf.append(b.toChar())
                 } else {
                     // Runaway text: give up so we never swallow the whole session.
+                    st = St.GROUND
+                }
+            }
+            St.GFX50 -> {
+                st = St.GROUND
+                when (b) {
+                    0x02 -> graphics = GFX50
+                    0x03 -> graphics = null
+                    else -> noteUnknown("ESC H 0x" + b.toString(16))
+                }
+            }
+            St.CCMD -> {
+                st = St.GROUND
+                when (b.toChar()) {
+                    'E' -> graphics = GFX60
+                    'D' -> graphics = null
+                    'B', 'C', in '0'..'9' -> skip(1) // mode settings with one parameter: accepted, ignored
+                    else -> noteUnknown("ESC c " + printable(b))
+                }
+            }
+            St.SKIP -> {
+                skipLeft--
+                if (skipLeft <= 0) st = St.GROUND
+            }
+            St.ADDR -> {
+                // ESC a <row> R <col> C  (1-based decimal, used by the 132-column terminals)
+                if (b == 'C'.code) {
+                    st = St.GROUND
+                    val parts = addrBuf.toString().split('R')
+                    val r = parts.getOrNull(0)?.toIntOrNull()
+                    val c = parts.getOrNull(1)?.toIntOrNull()
+                    if (parts.size == 2 && r != null && c != null) moveTo(r - 1, c - 1)
+                } else if (addrBuf.length < 12) {
+                    addrBuf.append(b.toChar())
+                } else {
                     st = St.GROUND
                 }
             }
@@ -173,7 +240,10 @@ class WyseEmulator(
                 screen.col = 0
                 lineFeed()
             }
-            in 0x20..0x7E, in 0xA0..0xFF -> putCell(b.toChar(), if (mode == WyseMode.WYSE60) curAttr else 0)
+            in 0x20..0x7E, in 0xA0..0xFF -> {
+                val ch = b.toChar()
+                putCell(graphics?.get(ch) ?: ch, if (mode == WyseMode.WYSE60) curAttr else 0)
+            }
             else -> Unit
         }
     }
@@ -182,14 +252,21 @@ class WyseEmulator(
         val c = b.toChar()
         when (c) {
             '=' -> st = St.CUP_ROW
+            'a' -> {
+                addrBuf.setLength(0)
+                st = St.ADDR
+            }
             'G' -> st = St.ATTR
             '`' -> st = St.BACKTICK
+            'H' -> st = St.GFX50
+            'c' -> st = St.CCMD
             'F' -> {
                 statusBuf.setLength(0)
                 st = St.STATUS_TEXT
             }
             'z' -> st = St.STATUS_SEL
             '+', '*', ':', ';' -> clearScreenHome()
+            '{' -> home()
             'T', 't' -> screen.eraseLineFrom(screen.row, screen.col)
             'Y', 'y' -> screen.eraseScreenFrom(screen.row, screen.col)
             'E' -> screen.insertLine(screen.row)
@@ -203,16 +280,31 @@ class WyseEmulator(
             '1' -> tabs[screen.col] = true
             '2' -> tabs[screen.col] = false
             '0', '3' -> tabs.fill(false)
-            '(', ')' -> Unit // write-protect on/off: accepted, not modelled
-            else -> {
-                val label = if (b in 0x20..0x7E) "ESC $c" else "ESC 0x" + b.toString(16)
-                if (unknown.size >= 50) unknown.removeFirst()
-                unknown.addLast(label)
-            }
+            ')' -> protectOn = true
+            '(' -> protectOn = false
+            // Setup commands that take one parameter character: accepted and ignored.
+            'd', 'e', 'w', '~' -> skip(1)
+            // Line labels (ESC A n m): two parameter characters.
+            'A' -> skip(2)
+            // Commands without parameters that do not affect what we draw.
+            '\'', 'O', 'l' -> Unit
+            else -> noteUnknown("ESC " + printable(b))
         }
     }
 
     // ------------------------------------------------------------ operations
+
+    private fun skip(n: Int) {
+        skipLeft = n
+        st = St.SKIP
+    }
+
+    private fun printable(b: Int) = if (b in 0x20..0x7E) b.toChar().toString() else "0x" + b.toString(16)
+
+    private fun noteUnknown(label: String) {
+        if (unknown.size >= 50) unknown.removeFirst()
+        unknown.addLast(label)
+    }
 
     private fun decodeAttr(b: Int): Int {
         var a = 0
@@ -236,11 +328,19 @@ class WyseEmulator(
     private fun backtick(b: Int) {
         when (b.toChar()) {
             '0' -> cursorVisible = false
-            in '1'..'7' -> cursorVisible = true
+            in '1'..'5' -> cursorVisible = true
+            '6' -> protectAttr = Attr.REVERSE
+            '7' -> protectAttr = Attr.DIM
             '8' -> reverseScreen = true
             '9' -> reverseScreen = false
+            ':' -> setColumns(80)
+            ';' -> setColumns(132)
             else -> Unit
         }
+    }
+
+    private fun setColumns(n: Int) {
+        if (screen.cols != n) resize(n, screen.rows)
     }
 
     private fun putCell(ch: Char, attr: Int) {
@@ -250,7 +350,7 @@ class WyseEmulator(
             screen.pendingWrap = false
         }
         if (insertMode) screen.insertChar(screen.row, screen.col)
-        screen.set(screen.row, screen.col, ch, attr)
+        screen.set(screen.row, screen.col, ch, if (protectOn) attr or Attr.PROTECT else attr)
         if (screen.col < screen.cols - 1) screen.col++ else screen.pendingWrap = true
     }
 
