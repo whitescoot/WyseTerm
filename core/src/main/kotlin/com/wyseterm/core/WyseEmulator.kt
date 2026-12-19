@@ -75,6 +75,9 @@ class WyseEmulator(
     var formActive = false
         private set
 
+    private var expectedEcho = -1
+    private var prevByte = 0
+
     /** Called on BEL. May be invoked from the reader thread. */
     @Volatile
     var onBell: (() -> Unit)? = null
@@ -116,7 +119,19 @@ class WyseEmulator(
 
     @Synchronized
     fun feed(buf: ByteArray, off: Int = 0, len: Int = buf.size - off) {
+        if (len > 0 && expectedEcho >= 0) {
+            // The host answered a typed character with that bare character: cooked-mode (shell) echo.
+            // A form redraws with ESC sequences around it instead.
+            if ((buf[off].toInt() and 0xFF) == expectedEcho) formActive = false
+            expectedEcho = -1
+        }
         for (i in off until off + len) process(buf[i].toInt() and 0xFF)
+    }
+
+    /** Tell the emulator what the user just sent so the host's echo can be recognised. */
+    @Synchronized
+    fun noteSent(bytes: ByteArray) {
+        expectedEcho = if (bytes.isNotEmpty() && (bytes[0].toInt() and 0xFF) in 0x20..0x7E) bytes[0].toInt() and 0xFF else -1
     }
 
     @Synchronized
@@ -155,13 +170,19 @@ class WyseEmulator(
     // ---------------------------------------------------------------- parser
 
     private fun process(b: Int) {
+        val before = prevByte
+        prevByte = b
+        processByte(b, before)
+    }
+
+    private fun processByte(b: Int, before: Int) {
         if (b == 0x1B && st != St.GROUND && st != St.ESC) {
             // A new escape sequence interrupts a half-finished one.
             st = St.ESC
             return
         }
         when (st) {
-            St.GROUND -> ground(b)
+            St.GROUND -> ground(b, before)
             St.ESC -> {
                 st = St.GROUND
                 escape(b)
@@ -252,13 +273,16 @@ class WyseEmulator(
         }
     }
 
-    private fun ground(b: Int) {
+    private fun ground(b: Int, before: Int) {
         when (b) {
             0x00, 0x7F -> Unit
             0x07 -> onBell?.invoke()
             0x08 -> cursorLeft()
             0x09 -> tab()
-            0x0A -> lineFeed()
+            0x0A -> {
+                if (before == 0x0D) formActive = false // CR LF: normal line output from a shell
+                lineFeed()
+            }
             0x0B -> cursorUp()
             0x0C -> cursorRight()
             0x0D -> {

@@ -52,6 +52,7 @@ fun main() {
     byteDump()
     hostCommand()
     formDetection()
+    shellDetectionAfterForm()
     ftpClient()
 
     println("$checks checks, $failures failures")
@@ -341,6 +342,28 @@ private fun formDetection() {
     e.put(at(1, 1))
     e.put("${E}*")
     eq("clear screen ends form", e.formActive, false)
+}
+
+private fun shellDetectionAfterForm() {
+    val e = WyseEmulator(mode = WyseMode.WYSE50)
+    e.put(at(23, 0) + "${E}G0${E}G0fais01> ")
+    eq("form still assumed after bare prompt", e.formActive, true)
+    e.noteSent("s".toByteArray())
+    e.put("s")
+    eq("bare echo of typed char means shell", e.formActive, false)
+    // A form echoes with attributes: stays a form.
+    e.put(at(3, 3))
+    e.noteSent("3".toByteArray())
+    e.put("${E}G43${E}G0")
+    eq("attribute echo keeps form", e.formActive, true)
+    // Enter at a shell produces CR LF.
+    e.put("\r\nout")
+    eq("CR LF means shell", e.formActive, false)
+    // Non-printable keys never set an expectation.
+    e.put(at(1, 1))
+    e.noteSent(byteArrayOf(0x08, 0x18))
+    e.put("x")
+    eq("control keys do not trigger echo detection", e.formActive, true)
 }
 
 private fun byteDump() {

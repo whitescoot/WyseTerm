@@ -81,6 +81,7 @@ class TerminalSession(
     }
 
     fun send(bytes: ByteArray) {
+        emulator.noteSent(bytes)
         if (!isOpen || writer.isShutdown) return
         writer.execute {
             try {
