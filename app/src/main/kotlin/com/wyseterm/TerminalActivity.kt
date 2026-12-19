@@ -20,70 +20,103 @@ import android.widget.TextView
 import android.widget.ScrollView
 import android.widget.Toast
 import com.wyseterm.core.ByteDump
-import com.wyseterm.core.TerminalSession
 import com.wyseterm.core.WyseKeys
 
 class TerminalActivity : Activity() {
     private lateinit var term: TerminalView
     private lateinit var status: TextView
+    private lateinit var bsButton: Button
+    private lateinit var tabStrip: LinearLayout
     private var ctrlButton: Button? = null
     private var shiftButton: Button? = null
 
     private val ui = Handler(Looper.getMainLooper())
-    private var session: TerminalSession? = null
-    private var settings: ConnectionSettings? = null
-    private var state = "Menyambung..."
+    private val bsLabels = arrayOf("BS: Auto", "BS: 4GL", "BS: Shell", "BS: DEL")
 
     private val refreshStatus = Runnable { updateStatus() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val s = SessionHolder.session
-        val cfg = SessionHolder.settings
-        if (s == null || cfg == null) {
+        buildUi()
+        term.onModifiersChanged = { updateModifierButtons() }
+        term.onSend = { bytes -> SessionManager.currentTab()?.session?.send(bytes) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (SessionManager.tabs.isEmpty()) {
             finish()
             return
         }
-        session = s
-        settings = cfg
+        for (tab in SessionManager.tabs) attach(tab)
+        selectTab(SessionManager.current)
+    }
 
-        buildUi(cfg)
-
-        term.emulator = s.emulator
-        term.backspaceMode = cfg.backspaceMode
-        term.foreground = COLOR_VALUES[cfg.colorScheme.coerceIn(0, COLOR_VALUES.lastIndex)]
-        term.onSend = { bytes -> s.send(bytes) }
-        term.onModifiersChanged = { updateModifierButtons() }
-
-        s.emulator.onBell = { term.flash() }
-        s.onUpdate = {
-            term.postInvalidateOnAnimation()
-            ui.removeCallbacks(refreshStatus)
-            ui.postDelayed(refreshStatus, 150)
+    override fun onPause() {
+        for (tab in SessionManager.tabs) {
+            tab.onScreen = null
+            tab.onState = null
+            tab.onBell = null
         }
-        s.onConnected = {
-            ui.post {
-                state = "Bersambung"
-                updateStatus()
+        ui.removeCallbacks(refreshStatus)
+        super.onPause()
+    }
+
+    /** Connect a tab's events to this screen; only the visible tab redraws the terminal. */
+    private fun attach(tab: Tab) {
+        tab.onScreen = {
+            if (tab === SessionManager.currentTab()) {
+                term.postInvalidateOnAnimation()
+                ui.removeCallbacks(refreshStatus)
+                ui.postDelayed(refreshStatus, 150)
             }
         }
-        s.onClosed = { error ->
+        tab.onState = {
             ui.post {
-                state = if (error == null) "Sambungan ditutup" else "Ralat: $error"
+                rebuildTabs()
                 updateStatus()
                 term.postInvalidateOnAnimation()
             }
         }
+        tab.onBell = { if (tab === SessionManager.currentTab()) term.flash() }
+    }
 
-        updateStatus()
-        if (!SessionHolder.started) {
-            SessionHolder.started = true
-            s.start()
+    private fun selectTab(index: Int) {
+        if (SessionManager.tabs.isEmpty()) {
+            finish()
+            return
         }
+        SessionManager.current = index.coerceIn(0, SessionManager.tabs.lastIndex)
+        val tab = SessionManager.currentTab() ?: return
+        term.emulator = tab.session.emulator
+        term.backspaceMode = tab.backspaceMode
+        term.foreground = COLOR_VALUES[tab.settings.colorScheme.coerceIn(0, COLOR_VALUES.lastIndex)]
+        bsButton.text = bsLabels[tab.backspaceMode.coerceIn(0, 3)]
+        rebuildTabs()
+        updateStatus()
+        term.postInvalidateOnAnimation()
         term.requestFocus()
     }
 
-    private fun buildUi(cfg: ConnectionSettings) {
+    private fun rebuildTabs() {
+        tabStrip.removeAllViews()
+        for ((i, tab) in SessionManager.tabs.withIndex()) {
+            val active = i == SessionManager.current
+            val label = TextView(this).apply {
+                text = if (tab.closed) tab.title + " \u2715" else tab.title
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(dp(14), 0, dp(14), 0)
+                setTextColor(if (active) Color.WHITE else 0xFF999999.toInt())
+                setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
+                setBackgroundColor(if (active) 0xFF404040.toInt() else 0xFF202020.toInt())
+                setOnClickListener { selectTab(i) }
+            }
+            tabStrip.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = dp(2) })
+        }
+    }
+
+    private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
@@ -100,21 +133,44 @@ class TerminalActivity : Activity() {
             setTextColor(0xFFCCCCCC.toInt())
             textSize = 13f
             maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
         bar.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val bsLabels = arrayOf("BS: Auto", "BS: 4GL", "BS: Shell", "BS: DEL")
-        val bsButton = smallButton(bsLabels[cfg.backspaceMode.coerceIn(0, 3)]) { }
+        bsButton = smallButton(bsLabels[0]) { }
         bsButton.setOnClickListener {
-            term.backspaceMode = when (term.backspaceMode) { 0 -> 1; 1 -> 2; else -> 0 }
-            bsButton.text = bsLabels[term.backspaceMode]
+            val tab = SessionManager.currentTab() ?: return@setOnClickListener
+            tab.backspaceMode = when (tab.backspaceMode) { 0 -> 1; 1 -> 2; else -> 0 }
+            term.backspaceMode = tab.backspaceMode
+            bsButton.text = bsLabels[tab.backspaceMode]
             term.requestFocus()
         }
         bar.addView(bsButton)
         bar.addView(smallButton("Get File") { startActivity(Intent(this, GetFileActivity::class.java)) })
         bar.addView(smallButton("Kekunci") { term.requestFocus(); term.showKeyboard() })
         bar.addView(smallButton("Log") { showLog() })
-        bar.addView(smallButton("Tutup") { confirmClose() })
+        bar.addView(smallButton("Tutup") { closeCurrentTab() })
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+
+        // Tab strip: one tab per open session, "+" opens the profile list to start another.
+        val tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(0xFF101010.toInt())
+        }
+        tabStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tabRow.addView(
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(tabStrip)
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f),
+        )
+        tabRow.addView(
+            smallButton("+") {
+                startActivity(Intent(this, ProfileListActivity::class.java).putExtra("pick", true))
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
+        root.addView(tabRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
         term = TerminalView(this)
         root.addView(term, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -209,16 +265,16 @@ class TerminalActivity : Activity() {
     // ------------------------------------------------------------------ status / lifecycle
 
     private fun updateStatus() {
-        val host = settings?.host ?: ""
-        val message = session?.emulator?.statusText().orEmpty()
+        val tab = SessionManager.currentTab() ?: return
+        val message = tab.session.emulator.statusText()
         status.text = buildString {
-            append(host).append(" \u00B7 ").append(state)
+            append(tab.settings.host).append(" \u00B7 ").append(tab.state)
             if (message.isNotBlank()) append(" \u00B7 ").append(message.trim())
         }
     }
 
     private fun showLog() {
-        val sess = session ?: return
+        val sess = SessionManager.currentTab()?.session ?: return
         val text = StringBuilder()
         val unknown = sess.emulator.unknownSequences()
         text.append("Kod ESC tidak dikenali: ").append(if (unknown.isEmpty()) "tiada" else unknown.joinToString(", ")).append("\n\n")
@@ -243,34 +299,32 @@ class TerminalActivity : Activity() {
             .show()
     }
 
-    private fun confirmClose() {
-        if (session?.isOpen != true) {
-            finish()
+    /** Ends the visible session. Leaving the screen with Back keeps every session running. */
+    private fun closeCurrentTab() {
+        val tab = SessionManager.currentTab() ?: return
+        if (tab.closed || !tab.session.isOpen) {
+            doClose(tab)
             return
         }
         AlertDialog.Builder(this)
-            .setMessage("Putuskan sambungan?")
-            .setPositiveButton("Ya") { _, _ -> finish() }
+            .setMessage("Putuskan sambungan \"${tab.title}\"?")
+            .setPositiveButton("Ya") { _, _ -> doClose(tab) }
             .setNegativeButton("Tidak", null)
             .show()
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        confirmClose()
+    private fun doClose(tab: Tab) {
+        SessionManager.close(tab)
+        if (SessionManager.tabs.isEmpty()) {
+            finish()
+        } else {
+            for (t in SessionManager.tabs) attach(t)
+            selectTab(SessionManager.current)
+        }
     }
 
     override fun onDestroy() {
         ui.removeCallbacks(refreshStatus)
-        if (isFinishing) {
-            session?.let {
-                it.onUpdate = null
-                it.onConnected = null
-                it.onClosed = null
-                it.emulator.onBell = null
-            }
-            SessionHolder.clear()
-        }
         super.onDestroy()
     }
 }

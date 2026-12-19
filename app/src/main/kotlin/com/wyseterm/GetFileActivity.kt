@@ -77,7 +77,7 @@ class GetFileActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val cfg = SessionHolder.settings
+        val cfg = SessionManager.currentTab()?.settings
         currentHost = cfg?.host ?: ""
         legacySsh = cfg?.legacySsh ?: false
         treeUri = restoreTreeUri()

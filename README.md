@@ -14,7 +14,11 @@ Keperluan: Android 8.0 (API 26) ke atas. Gradle wrapper tidak disertakan; Androi
 
 ## Guna
 
-Isi hos, port dan protokol. Untuk SSH, isi nama pengguna dan kata laluan. Untuk telnet, server biasanya minta login sendiri di skrin.
+Skrin pertama ialah **senarai profil**. Tekan **+** untuk menambah profil (nama, hos, port, protokol, emulasi, saiz, warna, Backspace) dan **Simpan**. Ketik profil untuk membuka sesi; ketik **⋮** (atau tekan lama) untuk Edit, Duplikat atau Padam.
+
+- **Tab:** setiap sambungan dibuka sebagai tab di skrin terminal. Profil yang sama boleh dibuka berkali-kali. Butang **+** di sebelah tab membuka senarai profil untuk tab baharu. **Tutup** menamatkan tab yang sedang dilihat. Butang Back hanya keluar ke senarai dan sesi terus berjalan (selagi Android tidak mematikan aplikasi).
+- **Kata laluan** tidak disimpan. SSH akan bertanya setiap kali menyambung; untuk telnet, server biasanya minta login sendiri di skrin.
+- Tetapan tunggal versi lama ditukar menjadi satu profil secara automatik.
 
 - **Emulasi:** Wyse 60 atau Wyse 50 (atribut `ESC G` disimpan pada setiap aksara, tidak memakan sel; atribut protect Wyse 50 turut dipaparkan), atau **Wyse 50 (cookie)** untuk hos yang benar-benar guna magic cookie (terminfo `wy50-mc`, atribut memakan satu sel).
 - **Nama terminal:** nilai TERM untuk SSH, atau jenis terminal yang dilaporkan melalui telnet. Tukar kepada `wy60` / `wy50` kalau server anda guna nama terminfo itu.
