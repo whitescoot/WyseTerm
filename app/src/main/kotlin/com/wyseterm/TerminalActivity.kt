@@ -9,6 +9,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -21,6 +23,9 @@ import android.widget.ScrollView
 import android.widget.Toast
 import com.wyseterm.core.ByteDump
 import com.wyseterm.core.WyseKeys
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class TerminalActivity : Activity() {
     private lateinit var term: TerminalView
@@ -34,6 +39,7 @@ class TerminalActivity : Activity() {
     private val bsLabels = arrayOf("BS: Auto", "BS: 4GL", "BS: Shell", "BS: DEL")
 
     private val refreshStatus = Runnable { updateStatus() }
+    private var printBusy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +56,7 @@ class TerminalActivity : Activity() {
         }
         for (tab in SessionManager.tabs) attach(tab)
         selectTab(SessionManager.current)
+        handlePrint()
     }
 
     override fun onPause() {
@@ -57,6 +64,7 @@ class TerminalActivity : Activity() {
             tab.onScreen = null
             tab.onState = null
             tab.onBell = null
+            tab.onPrint = null
         }
         ui.removeCallbacks(refreshStatus)
         super.onPause()
@@ -79,6 +87,7 @@ class TerminalActivity : Activity() {
             }
         }
         tab.onBell = { if (tab === SessionManager.currentTab()) term.flash() }
+        tab.onPrint = { ui.post { handlePrint() } }
     }
 
     private fun selectTab(index: Int) {
@@ -96,6 +105,7 @@ class TerminalActivity : Activity() {
         updateStatus()
         term.postInvalidateOnAnimation()
         term.requestFocus()
+        handlePrint()
     }
 
     private fun rebuildTabs() {
@@ -311,6 +321,86 @@ class TerminalActivity : Activity() {
             .setPositiveButton("Ya") { _, _ -> doClose(tab) }
             .setNegativeButton("Tidak", null)
             .show()
+    }
+
+    // ------------------------------------------------------------------ printing
+
+    /** Handles print jobs the host sent (ESC d # ... ^T) to the visible session, one at a time. */
+    private fun handlePrint() {
+        if (printBusy) return
+        val tab = SessionManager.currentTab() ?: return
+        val bytes = tab.nextPrintJob() ?: return
+        val rendered = try {
+            PrintSupport.render(bytes)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Gagal menyediakan cetakan: ${e.message}", Toast.LENGTH_LONG).show()
+            return
+        }
+        printBusy = true
+        val name = "Laporan ${tab.title} " + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        when (tab.settings.printMode) {
+            1 -> {
+                sendToPrinter(name, rendered)
+                endPrintStep()
+            }
+            2 -> {
+                savePdf(name, rendered)
+                endPrintStep()
+            }
+            else -> AlertDialog.Builder(this)
+                .setTitle("Cetakan diterima")
+                .setMessage(
+                    "\"${tab.title}\" menghantar cetakan ${rendered.pages} muka surat.\n\n" +
+                        "Cetak: pilih printer, atau pilih Simpan sebagai PDF dalam dialog cetak Android.\n" +
+                        "Simpan PDF: terus simpan ke Download/WyseTerm.",
+                )
+                .setCancelable(false)
+                .setPositiveButton("Cetak") { _, _ ->
+                    sendToPrinter(name, rendered)
+                    endPrintStep()
+                }
+                .setNeutralButton("Simpan PDF") { _, _ ->
+                    savePdf(name, rendered)
+                    endPrintStep()
+                }
+                .setNegativeButton("Buang") { _, _ -> endPrintStep() }
+                .show()
+        }
+    }
+
+    private fun endPrintStep() {
+        printBusy = false
+        handlePrint()
+    }
+
+    private fun sendToPrinter(name: String, rendered: PrintSupport.Rendered) {
+        try {
+            val pm = getSystemService(Context.PRINT_SERVICE) as PrintManager
+            pm.print(
+                name,
+                PrintSupport.PdfAdapter(name, rendered),
+                PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build(),
+            )
+        } catch (e: Exception) {
+            Toast.makeText(this, "Gagal membuka dialog cetak: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun savePdf(name: String, rendered: PrintSupport.Rendered) {
+        val saver = FileSaver(this)
+        try {
+            val saved = saver.create(null, "$name.pdf", "application/pdf")
+            try {
+                saved.out.use { it.write(rendered.pdf) }
+            } catch (e: Exception) {
+                saver.discard(saved)
+                throw e
+            }
+            val finalName = saver.finish(saved)
+            Toast.makeText(this, "PDF disimpan: ${saved.folderDescription}/$finalName", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Gagal menyimpan PDF: ${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun doClose(tab: Tab) {

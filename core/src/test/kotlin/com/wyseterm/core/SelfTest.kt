@@ -53,6 +53,7 @@ fun main() {
     hostCommand()
     formDetection()
     shellDetectionAfterForm()
+    transparentPrint()
     ftpClient()
 
     println("$checks checks, $failures failures")
@@ -364,6 +365,26 @@ private fun shellDetectionAfterForm() {
     e.noteSent(byteArrayOf(0x08, 0x18))
     e.put("x")
     eq("control keys do not trigger echo detection", e.formActive, true)
+}
+
+private fun transparentPrint() {
+    val e = WyseEmulator(mode = WyseMode.WYSE50)
+    val jobs = mutableListOf<String>()
+    e.onPrintJob = { jobs.add(String(it, Charsets.ISO_8859_1)) }
+    e.put("A${E}d#line1\r\nline2\u000c\r\npage2\u0014B")
+    eq("print job captured", jobs, listOf("line1\r\nline2\u000c\r\npage2"))
+    eq("print data is not drawn", e.snapshot().line(0), "AB")
+    // Bytes arriving one at a time give the same result.
+    jobs.clear()
+    for (c in "${E}d#x\r\ny\u0014") e.feed(c.toString().toByteArray(Charsets.ISO_8859_1))
+    eq("split print job", jobs, listOf("x\r\ny"))
+    // ESC d with another parameter is still just swallowed.
+    e.put("${E}d/C")
+    eq("other ESC d parameter ignored", jobs.size, 1)
+    // A job cut off by a closed connection is still delivered.
+    e.put("${E}d#tail")
+    e.finishPrint()
+    eq("unterminated job flushed", jobs.last(), "tail")
 }
 
 private fun byteDump() {

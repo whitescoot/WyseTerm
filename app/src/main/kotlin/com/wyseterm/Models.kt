@@ -15,6 +15,7 @@ data class ConnectionSettings(
     val colorScheme: Int,
     val backspaceMode: Int, // 0 = auto, 1 = BS then ^X, 2 = BS only, 3 = DEL
     val legacySsh: Boolean,
+    val printMode: Int = 0, // 0 = ask, 1 = Android print dialog, 2 = save PDF directly
 )
 
 val SCREEN_SIZES = listOf(80 to 24, 132 to 24, 80 to 25, 132 to 25)
@@ -46,6 +47,13 @@ data class Profile(
     val colour: Int,
     val legacy: Boolean,
     val backspaceMode: Int,
+    val printMode: Int = 0,
+)
+
+val PRINT_MODE_NAMES = listOf(
+    "Tanya setiap kali",
+    "Dialog cetak Android (pilih printer atau Simpan sebagai PDF)",
+    "Simpan PDF terus (Download/WyseTerm)",
 )
 
 /** Saved profiles, kept as JSON in the app's private preferences. */
@@ -110,7 +118,7 @@ class ProfileStore(context: Context) {
     private fun toJson(p: Profile) = JSONObject()
         .put("id", p.id).put("name", p.name).put("host", p.host).put("port", p.port)
         .put("ssh", p.ssh).put("user", p.user).put("emulation", p.emulation).put("term", p.term)
-        .put("size", p.size).put("colour", p.colour).put("legacy", p.legacy).put("bs", p.backspaceMode)
+        .put("size", p.size).put("colour", p.colour).put("legacy", p.legacy).put("bs", p.backspaceMode).put("print", p.printMode)
 
     private fun fromJson(o: JSONObject) = Profile(
         id = o.getString("id"),
@@ -125,6 +133,7 @@ class ProfileStore(context: Context) {
         colour = o.optInt("colour", 1),
         legacy = o.optBoolean("legacy", false),
         backspaceMode = o.optInt("bs", 0),
+        printMode = o.optInt("print", 0),
     )
 
     private companion object {
@@ -154,6 +163,19 @@ class Tab(
 
     @Volatile
     var onBell: (() -> Unit)? = null
+
+    /** Print jobs received from the host and not handled yet (raw bytes). */
+    private val printJobs = ArrayDeque<ByteArray>()
+
+    @Volatile
+    var onPrint: (() -> Unit)? = null
+
+    fun addPrintJob(bytes: ByteArray) {
+        synchronized(printJobs) { printJobs.addLast(bytes) }
+        onPrint?.invoke()
+    }
+
+    fun nextPrintJob(): ByteArray? = synchronized(printJobs) { printJobs.removeFirstOrNull() }
 }
 
 /** The open sessions. Sessions keep running while the user is in another screen. */
@@ -179,6 +201,7 @@ object SessionManager {
             tab.onState?.invoke()
         }
         session.emulator.onBell = { tab.onBell?.invoke() }
+        session.emulator.onPrintJob = { bytes -> tab.addPrintJob(bytes) }
         tabs.add(tab)
         current = tabs.lastIndex
         session.start()
@@ -189,6 +212,8 @@ object SessionManager {
         tab.onScreen = null
         tab.onState = null
         tab.onBell = null
+        tab.onPrint = null
+        tab.session.emulator.onPrintJob = null
         tab.session.onUpdate = null
         tab.session.onConnected = null
         tab.session.onClosed = null

@@ -202,6 +202,7 @@ class ProfileListActivity : Activity() {
                 colorScheme = p.colour,
                 backspaceMode = p.backspaceMode,
                 legacySsh = p.legacy,
+                printMode = p.printMode,
             ),
             session,
         )

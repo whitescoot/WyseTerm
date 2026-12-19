@@ -34,6 +34,7 @@ class ProfileEditActivity : Activity() {
     private lateinit var colour: Spinner
     private lateinit var legacy: CheckBox
     private lateinit var backspaceMode: Spinner
+    private lateinit var printMode: Spinner
     private lateinit var sshOnly: List<View>
 
     private val defaultTermNames = setOf("wyse60", "wyse50", "wy60", "wy50", "wyse50-mc", "wy50-mc")
@@ -118,6 +119,10 @@ class ProfileEditActivity : Activity() {
         )
         form.addView(backspaceMode)
 
+        form.addView(label("Bila server hantar cetakan"))
+        printMode = spinner(PRINT_MODE_NAMES, p?.printMode ?: 0)
+        form.addView(printMode)
+
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         buttons.addView(
             Button(this).apply {
@@ -188,6 +193,7 @@ class ProfileEditActivity : Activity() {
             colour = colour.selectedItemPosition,
             legacy = legacy.isChecked,
             backspaceMode = backspaceMode.selectedItemPosition,
+            printMode = printMode.selectedItemPosition,
         )
         store.save(profile)
         setResult(RESULT_OK)

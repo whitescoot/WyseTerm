@@ -27,6 +27,16 @@ Skrin pertama ialah **senarai profil**. Tekan **+** untuk menambah profil (nama,
 
 Bar kekunci di bawah skrin ada Esc, Tab, Ctrl dan Shift (sekali tekan untuk aksara/kekunci seterusnya), anak panah, Home, PgUp/PgDn, Ins/Del, InsLn/DelLn, ClrLn/ClrScr dan F1 hingga F16. Tekan **Shift** dahulu untuk menghantar Shift+Fn. Papan kekunci fizikal juga disokong (F1 hingga F12, Ctrl+huruf, anak panah dan sebagainya).
 
+## Cetak (printer hos / "llp")
+
+Bila hos menghantar cetakan melalui port printer terminal (`ESC d #` ... `^T`, seperti destinasi `llp` dalam TinyTERM), WyseTerm menangkap teks itu dan tidak memaparkannya di skrin. Teks dijadikan PDF A4 (muka surat 66 baris, fon monospace dimuatkan ikut lebar laporan, 132 lajur muat dalam satu muka) dan dilayan mengikut tetapan profil **Bila server hantar cetakan**:
+
+- **Tanya setiap kali:** dialog dengan Cetak, Simpan PDF atau Buang.
+- **Dialog cetak Android:** terus buka sistem cetak Android. Di sana anda pilih printer yang dipasang, atau **Simpan sebagai PDF**.
+- **Simpan PDF terus:** simpan ke `Download/WyseTerm` tanpa soalan.
+
+Printer rangkaian perlu dipasang dalam Android (Tetapan > Sambungan > Cetak) atau melalui pemalam perkhidmatan cetak pengeluar printer anda.
+
 ## Get File (ambil laporan dari server)
 
 Tekan **Get File** pada bar atas skrin terminal. Isi:

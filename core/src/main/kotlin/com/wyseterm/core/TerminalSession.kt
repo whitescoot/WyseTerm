@@ -73,6 +73,7 @@ class TerminalSession(
                 if (!closing) error = e.message ?: e.javaClass.simpleName
             } finally {
                 isOpen = false
+                emulator.finishPrint()
                 writer.shutdown()
                 transport.close()
                 onClosed?.invoke(error)

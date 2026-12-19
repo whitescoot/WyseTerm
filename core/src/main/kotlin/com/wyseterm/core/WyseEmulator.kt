@@ -30,9 +30,11 @@ class WyseEmulator(
     rows: Int = 24,
     @Volatile var mode: WyseMode = WyseMode.WYSE60,
 ) {
-    private enum class St { GROUND, ESC, CUP_ROW, CUP_COL, ATTR, BACKTICK, STATUS_SEL, STATUS_TEXT, GFX50, CCMD, SKIP, ADDR, AMP, HOSTCMD }
+    private enum class St { GROUND, ESC, CUP_ROW, CUP_COL, ATTR, BACKTICK, STATUS_SEL, STATUS_TEXT, GFX50, CCMD, SKIP, ADDR, AMP, HOSTCMD, PRINTCMD }
 
     companion object {
+        private const val MAX_PRINT_BYTES = 16 * 1024 * 1024
+
         /** wy50 alternate character set (ESC H 0x02 on, ESC H 0x03 off): terminal byte -> glyph. */
         private val GFX50 = mapOf(
             '5' to '\u2518', '3' to '\u2510', '2' to '\u250C', '1' to '\u2514', '8' to '\u253C',
@@ -76,6 +78,15 @@ class WyseEmulator(
         private set
 
     private var expectedEcho = -1
+    private var printing = false
+    private val printBuf = java.io.ByteArrayOutputStream()
+
+    /**
+     * Called with the raw bytes of a print job: everything the host sent between ESC d # (transparent
+     * print on) and ^T (print off). May run on the reader thread.
+     */
+    @Volatile
+    var onPrintJob: ((ByteArray) -> Unit)? = null
     private var prevByte = 0
 
     /** Called on BEL. May be invoked from the reader thread. */
@@ -114,6 +125,8 @@ class WyseEmulator(
         protectAttr = 0
         statusLine = ""
         formActive = false
+        printing = false
+        printBuf.reset()
         resetTabs()
     }
 
@@ -126,6 +139,19 @@ class WyseEmulator(
             expectedEcho = -1
         }
         for (i in off until off + len) process(buf[i].toInt() and 0xFF)
+    }
+
+    private fun endPrint() {
+        printing = false
+        val data = printBuf.toByteArray()
+        printBuf.reset()
+        if (data.isNotEmpty()) onPrintJob?.invoke(data)
+    }
+
+    /** Ends a print job that was still open when the connection closed. */
+    @Synchronized
+    fun finishPrint() {
+        if (printing) endPrint()
     }
 
     /** Tell the emulator what the user just sent so the host's echo can be recognised. */
@@ -170,6 +196,11 @@ class WyseEmulator(
     // ---------------------------------------------------------------- parser
 
     private fun process(b: Int) {
+        if (printing) {
+            // Transparent print: the host's bytes go to the printer, not the screen.
+            if (b == 0x14) endPrint() else if (printBuf.size() < MAX_PRINT_BYTES) printBuf.write(b)
+            return
+        }
         val before = prevByte
         prevByte = b
         processByte(b, before)
@@ -234,6 +265,13 @@ class WyseEmulator(
                     'D' -> graphics = null
                     'B', 'C', in '0'..'9' -> skip(1) // mode settings with one parameter: accepted, ignored
                     else -> noteUnknown("ESC c " + printable(b))
+                }
+            }
+            St.PRINTCMD -> {
+                st = St.GROUND
+                if (b == '#'.code) {
+                    printing = true
+                    printBuf.reset()
                 }
             }
             St.AMP -> {
@@ -340,7 +378,8 @@ class WyseEmulator(
             ')' -> protectOn = true
             '(' -> protectOn = false
             // Setup commands that take one parameter character: accepted and ignored.
-            'd', 'e', 'w', '~' -> skip(1)
+            'd' -> st = St.PRINTCMD
+            'e', 'w', '~' -> skip(1)
             // Line labels (ESC A n m): two parameter characters.
             'A' -> skip(2)
             // Commands without parameters that do not affect what we draw.
