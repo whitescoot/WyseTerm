@@ -38,8 +38,8 @@ class FileSaver(private val context: Context) {
         if (treeUri != null) {
             val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
             val doc = DocumentsContract.createDocument(cr, parent, mime, safe)
-                ?: throw IOException("Gagal mencipta fail dalam folder yang dipilih")
-            val out = cr.openOutputStream(doc) ?: throw IOException("Gagal membuka fail untuk ditulis")
+                ?: throw IOException(tr("Gagal mencipta fail dalam folder yang dipilih", "Could not create a file in the chosen folder"))
+            val out = cr.openOutputStream(doc) ?: throw IOException(tr("Gagal membuka fail untuk ditulis", "Could not open the file for writing"))
             return Saved(out, doc, null, false, describeTree(treeUri))
         }
 
@@ -51,11 +51,11 @@ class FileSaver(private val context: Context) {
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("Gagal mencipta fail dalam Muat Turun")
+                ?: throw IOException(tr("Gagal mencipta fail dalam Muat Turun", "Could not create a file in Downloads"))
             val out = cr.openOutputStream(uri)
             if (out == null) {
                 cr.delete(uri, null, null)
-                throw IOException("Gagal membuka fail untuk ditulis")
+                throw IOException(tr("Gagal membuka fail untuk ditulis", "Could not open the file for writing"))
             }
             return Saved(out, uri, null, true, "Download/WyseTerm")
         }

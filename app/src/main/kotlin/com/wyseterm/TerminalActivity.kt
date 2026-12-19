@@ -1,6 +1,5 @@
 package com.wyseterm
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -15,7 +14,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -27,22 +25,22 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class TerminalActivity : Activity() {
+class TerminalActivity : BaseActivity() {
     private lateinit var term: TerminalView
     private lateinit var status: TextView
-    private lateinit var bsButton: Button
     private lateinit var tabStrip: LinearLayout
-    private var ctrlButton: Button? = null
-    private var shiftButton: Button? = null
+    private var ctrlButton: TextView? = null
+    private var shiftButton: TextView? = null
 
     private val ui = Handler(Looper.getMainLooper())
-    private val bsLabels = arrayOf("BS: Auto", "BS: 4GL", "BS: Shell", "BS: DEL")
+    private fun bsName(mode: Int) = listOf("Auto", "4GL", "Shell", "DEL")[mode.coerceIn(0, 3)]
 
     private val refreshStatus = Runnable { updateStatus() }
     private var printBusy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        styleSystemBars(pal.surface)
         buildUi()
         term.onModifiersChanged = { updateModifierButtons() }
         term.onSend = { bytes -> SessionManager.currentTab()?.session?.send(bytes) }
@@ -100,7 +98,6 @@ class TerminalActivity : Activity() {
         term.emulator = tab.session.emulator
         term.backspaceMode = tab.backspaceMode
         term.foreground = COLOR_VALUES[tab.settings.colorScheme.coerceIn(0, COLOR_VALUES.lastIndex)]
-        bsButton.text = bsLabels[tab.backspaceMode.coerceIn(0, 3)]
         rebuildTabs()
         updateStatus()
         term.postInvalidateOnAnimation()
@@ -112,17 +109,21 @@ class TerminalActivity : Activity() {
         tabStrip.removeAllViews()
         for ((i, tab) in SessionManager.tabs.withIndex()) {
             val active = i == SessionManager.current
-            val label = TextView(this).apply {
-                text = if (tab.closed) tab.title + " \u2715" else tab.title
-                textSize = 13f
+            val label = tv(
+                if (tab.closed) tab.title + " \u2715" else tab.title,
+                13f,
+                if (active) pal.onPrimary else pal.muted,
+                bold = active,
+            ).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(14), 0, dp(14), 0)
-                setTextColor(if (active) Color.WHITE else 0xFF999999.toInt())
-                setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
-                setBackgroundColor(if (active) 0xFF404040.toInt() else 0xFF202020.toInt())
+                background = withRipple(shape(if (active) pal.primary else pal.chip, 16), 16)
                 setOnClickListener { selectTab(i) }
             }
-            tabStrip.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = dp(2) })
+            tabStrip.addView(
+                label,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { rightMargin = dp(6) },
+            )
         }
     }
 
@@ -132,39 +133,44 @@ class TerminalActivity : Activity() {
             setBackgroundColor(Color.BLACK)
         }
 
-        // Top bar: connection state + keyboard / close buttons.
+        // Top bar: back to the profile list, connection state, and the main actions.
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0xFF202020.toInt())
-            setPadding(dp(8), 0, dp(4), 0)
+            setBackgroundColor(pal.surface)
+            setPadding(dp(4), 0, dp(8), 0)
         }
-        status = TextView(this).apply {
-            setTextColor(0xFFCCCCCC.toInt())
-            textSize = 13f
+        bar.addView(
+            tv("\u2190", 22f, pal.text).apply {
+                gravity = Gravity.CENTER
+                background = withRipple(shape(Color.TRANSPARENT, 22), 22)
+                setOnClickListener { finish() }
+            },
+            LinearLayout.LayoutParams(dp(44), dp(44)),
+        )
+        status = tv("", 13f, pal.muted).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         bar.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bsButton = smallButton(bsLabels[0]) { }
-        bsButton.setOnClickListener {
-            val tab = SessionManager.currentTab() ?: return@setOnClickListener
-            tab.backspaceMode = when (tab.backspaceMode) { 0 -> 1; 1 -> 2; else -> 0 }
-            term.backspaceMode = tab.backspaceMode
-            bsButton.text = bsLabels[tab.backspaceMode]
-            term.requestFocus()
-        }
-        bar.addView(bsButton)
-        bar.addView(smallButton("Get File") { startActivity(Intent(this, GetFileActivity::class.java)) })
-        bar.addView(smallButton("Kekunci") { term.requestFocus(); term.showKeyboard() })
-        bar.addView(smallButton("Log") { showLog() })
-        bar.addView(smallButton("Tutup") { closeCurrentTab() })
-        root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+        bar.addView(pill("Get File") { startActivity(Intent(this, GetFileActivity::class.java)) }, pillParams())
+        bar.addView(pill(tr("Kekunci", "Keyboard")) { term.requestFocus(); term.showKeyboard() }, pillParams())
+        bar.addView(
+            tv("\u22EE", 22f, pal.text).apply {
+                gravity = Gravity.CENTER
+                background = withRipple(shape(Color.TRANSPARENT, 22), 22)
+                setOnClickListener { showMenu() }
+            },
+            LinearLayout.LayoutParams(dp(40), dp(44)),
+        )
+        root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
 
         // Tab strip: one tab per open session, "+" opens the profile list to start another.
         val tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(0xFF101010.toInt())
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(pal.surface)
+            setPadding(dp(8), 0, dp(8), dp(6))
         }
         tabStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         tabRow.addView(
@@ -172,15 +178,17 @@ class TerminalActivity : Activity() {
                 isHorizontalScrollBarEnabled = false
                 addView(tabStrip)
             },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         tabRow.addView(
-            smallButton("+") {
-                startActivity(Intent(this, ProfileListActivity::class.java).putExtra("pick", true))
+            tv("+", 20f, pal.primary, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = withRipple(shape(pal.primaryContainer, 16), 16)
+                setOnClickListener { startActivity(Intent(this@TerminalActivity, ProfileListActivity::class.java).putExtra("pick", true)) }
             },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT),
+            LinearLayout.LayoutParams(dp(40), dp(32)),
         )
-        root.addView(tabRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        root.addView(tabRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
 
         term = TerminalView(this)
         root.addView(term, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -189,6 +197,40 @@ class TerminalActivity : Activity() {
         root.addView(keyRow(functionKeys()))
         setContentView(root)
         updateModifierButtons()
+    }
+
+    private fun pill(label: String, onClick: () -> Unit) = tv(label, 13f, pal.text, bold = true).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(12), 0, dp(12), 0)
+        background = withRipple(shape(pal.chip, 16), 16)
+        setOnClickListener { onClick() }
+    }
+
+    private fun pillParams() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { leftMargin = dp(6) }
+
+    /** Less used actions live in the overflow menu. */
+    private fun showMenu() {
+        val tab = SessionManager.currentTab() ?: return
+        val items = arrayOf(
+            tr("Backspace: ", "Backspace: ") + bsName(tab.backspaceMode) + tr("  (ketik untuk tukar)", "  (tap to change)"),
+            tr("Log diagnostik", "Diagnostic log"),
+            tr("Tutup sesi ini", "Close this session"),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(tab.title)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> {
+                        tab.backspaceMode = when (tab.backspaceMode) { 0 -> 1; 1 -> 2; else -> 0 }
+                        term.backspaceMode = tab.backspaceMode
+                        Toast.makeText(this, "Backspace: " + bsName(tab.backspaceMode), Toast.LENGTH_SHORT).show()
+                        term.requestFocus()
+                    }
+                    1 -> showLog()
+                    2 -> closeCurrentTab()
+                }
+            }
+            .show()
     }
 
     // ------------------------------------------------------------------ key bars
@@ -229,37 +271,27 @@ class TerminalActivity : Activity() {
     private fun functionKeys(): List<Key> = (1..16).map { n -> Key("F$n") { term.sendFunctionKey(n) } }
 
     private fun keyRow(keys: List<Key>): HorizontalScrollView {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(4), dp(3), dp(4), dp(3))
+        }
         for (k in keys) {
-            val b = Button(this).apply {
-                text = k.label
-                setAllCaps(false)
-                minWidth = 0
-                minimumWidth = dp(44)
-                minHeight = 0
-                minimumHeight = dp(40)
-                setPadding(dp(10), 0, dp(10), 0)
-                textSize = 13f
+            val b = tv(k.label, 13f, pal.text, bold = true).apply {
+                gravity = Gravity.CENTER
+                minWidth = dp(44)
+                setPadding(dp(12), 0, dp(12), 0)
+                background = withRipple(shape(pal.chip, 10), 10)
                 setOnClickListener { k.action() }
             }
             if (k.label == "Ctrl") ctrlButton = b
             if (k.label == "Shift") shiftButton = b
-            row.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
+            row.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { leftMargin = dp(3); rightMargin = dp(3) })
         }
         return HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
+            setBackgroundColor(pal.surface)
             addView(row)
         }
-    }
-
-    private fun smallButton(label: String, onClick: () -> Unit) = Button(this).apply {
-        text = label
-        setAllCaps(false)
-        minWidth = 0
-        minimumWidth = 0
-        textSize = 12f
-        setPadding(dp(8), 0, dp(8), 0)
-        setOnClickListener { onClick() }
     }
 
     private fun updateModifierButtons() {
@@ -267,9 +299,9 @@ class TerminalActivity : Activity() {
         shiftButton?.let { styleToggle(it, term.shiftArmed) }
     }
 
-    private fun styleToggle(b: Button, on: Boolean) {
-        b.setTextColor(if (on) 0xFFFF6D00.toInt() else Color.BLACK)
-        b.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+    private fun styleToggle(b: TextView, on: Boolean) {
+        b.background = withRipple(shape(if (on) pal.primary else pal.chip, 10), 10)
+        b.setTextColor(if (on) pal.onPrimary else pal.text)
     }
 
     // ------------------------------------------------------------------ status / lifecycle
@@ -278,7 +310,7 @@ class TerminalActivity : Activity() {
         val tab = SessionManager.currentTab() ?: return
         val message = tab.session.emulator.statusText()
         status.text = buildString {
-            append(tab.settings.host).append(" \u00B7 ").append(tab.state)
+            append(tab.settings.host).append(" \u00B7 ").append(tab.stateText())
             if (message.isNotBlank()) append(" \u00B7 ").append(message.trim())
         }
     }
@@ -287,8 +319,8 @@ class TerminalActivity : Activity() {
         val sess = SessionManager.currentTab()?.session ?: return
         val text = StringBuilder()
         val unknown = sess.emulator.unknownSequences()
-        text.append("Kod ESC tidak dikenali: ").append(if (unknown.isEmpty()) "tiada" else unknown.joinToString(", ")).append("\n\n")
-        text.append("Bait terakhir dari server:\n").append(ByteDump.describe(sess.recentOutput()))
+        text.append(tr("Kod ESC tidak dikenali: ", "Unrecognised ESC codes: ")).append(if (unknown.isEmpty()) tr("tiada", "none") else unknown.joinToString(", ")).append("\n\n")
+        text.append(tr("Bait terakhir dari server:\n", "Latest bytes from the server:\n")).append(ByteDump.describe(sess.recentOutput()))
         val body = TextView(this).apply {
             this.text = text.toString()
             textSize = 12f
@@ -297,15 +329,15 @@ class TerminalActivity : Activity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         AlertDialog.Builder(this)
-            .setTitle("Log diagnostik")
+            .setTitle(tr("Log diagnostik", "Diagnostic log"))
             .setView(ScrollView(this).apply { addView(body) })
-            .setPositiveButton("Salin") { _, _ ->
+            .setPositiveButton(tr("Salin", "Copy")) { _, _ ->
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("WyseTerm log", text.toString()))
-                Toast.makeText(this, "Disalin", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("Disalin", "Copied"), Toast.LENGTH_SHORT).show()
             }
-            .setNeutralButton("Kosongkan") { _, _ -> sess.clearRecentOutput() }
-            .setNegativeButton("Tutup", null)
+            .setNeutralButton(tr("Kosongkan", "Clear")) { _, _ -> sess.clearRecentOutput() }
+            .setNegativeButton(tr("Tutup", "Close"), null)
             .show()
     }
 
@@ -317,9 +349,9 @@ class TerminalActivity : Activity() {
             return
         }
         AlertDialog.Builder(this)
-            .setMessage("Putuskan sambungan \"${tab.title}\"?")
-            .setPositiveButton("Ya") { _, _ -> doClose(tab) }
-            .setNegativeButton("Tidak", null)
+            .setMessage(tr("Putuskan sambungan \"${tab.title}\"?", "Disconnect \"${tab.title}\"?"))
+            .setPositiveButton(tr("Ya", "Yes")) { _, _ -> doClose(tab) }
+            .setNegativeButton(tr("Tidak", "No"), null)
             .show()
     }
 
@@ -333,11 +365,11 @@ class TerminalActivity : Activity() {
         val rendered = try {
             PrintSupport.render(bytes)
         } catch (e: Exception) {
-            Toast.makeText(this, "Gagal menyediakan cetakan: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Gagal menyediakan cetakan: ", "Could not prepare the print job: ") + e.message, Toast.LENGTH_LONG).show()
             return
         }
         printBusy = true
-        val name = "Laporan ${tab.title} " + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val name = tr("Laporan", "Report") + " ${tab.title} " + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         when (tab.settings.printMode) {
             1 -> {
                 sendToPrinter(name, rendered)
@@ -348,22 +380,27 @@ class TerminalActivity : Activity() {
                 endPrintStep()
             }
             else -> AlertDialog.Builder(this)
-                .setTitle("Cetakan diterima")
+                .setTitle(tr("Cetakan diterima", "Print job received"))
                 .setMessage(
-                    "\"${tab.title}\" menghantar cetakan ${rendered.pages} muka surat.\n\n" +
-                        "Cetak: pilih printer, atau pilih Simpan sebagai PDF dalam dialog cetak Android.\n" +
-                        "Simpan PDF: terus simpan ke Download/WyseTerm.",
+                    tr(
+                        "\"${tab.title}\" menghantar cetakan ${rendered.pages} muka surat.\n\n" +
+                            "Cetak: pilih printer, atau pilih Simpan sebagai PDF dalam dialog cetak Android.\n" +
+                            "Simpan PDF: terus simpan ke Download/WyseTerm.",
+                        "\"${tab.title}\" sent a print job of ${rendered.pages} page(s).\n\n" +
+                            "Print: choose a printer, or choose Save as PDF in the Android print dialog.\n" +
+                            "Save PDF: save straight to Download/WyseTerm.",
+                    ),
                 )
                 .setCancelable(false)
-                .setPositiveButton("Cetak") { _, _ ->
+                .setPositiveButton(tr("Cetak", "Print")) { _, _ ->
                     sendToPrinter(name, rendered)
                     endPrintStep()
                 }
-                .setNeutralButton("Simpan PDF") { _, _ ->
+                .setNeutralButton(tr("Simpan PDF", "Save PDF")) { _, _ ->
                     savePdf(name, rendered)
                     endPrintStep()
                 }
-                .setNegativeButton("Buang") { _, _ -> endPrintStep() }
+                .setNegativeButton(tr("Buang", "Discard")) { _, _ -> endPrintStep() }
                 .show()
         }
     }
@@ -382,7 +419,7 @@ class TerminalActivity : Activity() {
                 PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build(),
             )
         } catch (e: Exception) {
-            Toast.makeText(this, "Gagal membuka dialog cetak: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Gagal membuka dialog cetak: ", "Could not open the print dialog: ") + e.message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -397,9 +434,9 @@ class TerminalActivity : Activity() {
                 throw e
             }
             val finalName = saver.finish(saved)
-            Toast.makeText(this, "PDF disimpan: ${saved.folderDescription}/$finalName", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("PDF disimpan: ", "PDF saved: ") + "${saved.folderDescription}/$finalName", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
-            Toast.makeText(this, "Gagal menyimpan PDF: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Gagal menyimpan PDF: ", "Could not save the PDF: ") + e.message, Toast.LENGTH_LONG).show()
         }
     }
 

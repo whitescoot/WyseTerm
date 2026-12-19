@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppLight" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg_light</item>
+        <item name="android:colorAccent">@color/primary_light</item>
+        <item name="android:colorPrimary">@color/primary_light</item>
+        <item name="android:colorControlActivated">@color/primary_light</item>
+    </style>
+
+    <style name="AppDark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:colorAccent">@color/primary_dark</item>
+        <item name="android:colorPrimary">@color/primary_dark</item>
+        <item name="android:colorControlActivated">@color/primary_dark</item>
+    </style>
+
+    <!-- Theme of the launch window, before an activity applies the user's choice. -->
+    <style name="AppStart" parent="AppLight" />
+</resources>

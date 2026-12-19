@@ -14,7 +14,7 @@ import java.net.Socket
 class FtpException(message: String, val code: Int = 0) : IOException(message)
 
 /** Thrown when the transfer was stopped with [FtpClient.cancel]. */
-class TransferCancelledException : IOException("Dibatalkan")
+class TransferCancelledException : IOException("Cancelled")
 
 /**
  * Minimal FTP client for downloading one file at a time (passive mode, plain text).
@@ -139,13 +139,13 @@ class FtpClient(
         val dataPort: Int
         if (r.code == 227) {
             val m = Regex("(\\d+),(\\d+),(\\d+),(\\d+),(\\d+),(\\d+)").find(r.text)
-                ?: throw FtpException("Jawapan PASV tidak dapat difahami: ${r.text}", 227)
+                ?: throw FtpException("Cannot understand PASV reply: ${r.text}", 227)
             dataPort = m.groupValues[5].toInt() * 256 + m.groupValues[6].toInt()
         } else {
             r = command("EPSV")
             expect(r, 229)
             val m = Regex("\\|\\|\\|(\\d+)\\|").find(r.text)
-                ?: throw FtpException("Jawapan EPSV tidak dapat difahami: ${r.text}", 229)
+                ?: throw FtpException("Cannot understand EPSV reply: ${r.text}", 229)
             dataPort = m.groupValues[1].toInt()
         }
         val s = Socket()
@@ -158,7 +158,7 @@ class FtpClient(
 
     private fun command(cmd: String): Reply {
         require('\r' !in cmd && '\n' !in cmd) { "Aksara baris baru tidak dibenarkan dalam arahan FTP" }
-        val w = writer ?: throw IOException("Belum bersambung")
+        val w = writer ?: throw IOException("Not connected")
         w.write(cmd)
         w.write("\r\n")
         w.flush()
@@ -166,10 +166,10 @@ class FtpClient(
     }
 
     private fun readReply(): Reply {
-        val r = reader ?: throw IOException("Belum bersambung")
-        val first = r.readLine() ?: throw IOException("Pelayan menutup sambungan")
+        val r = reader ?: throw IOException("Not connected")
+        val first = r.readLine() ?: throw IOException("Server closed the connection")
         if (first.length < 3 || !first.substring(0, 3).all { it.isDigit() }) {
-            throw FtpException("Jawapan pelayan tidak dikenali: $first")
+            throw FtpException("Unrecognised server reply: $first")
         }
         val code = first.substring(0, 3).toInt()
         val sb = StringBuilder(first)
@@ -177,7 +177,7 @@ class FtpClient(
             // Multi-line reply: ends with "NNN " (or a bare "NNN").
             val prefix = first.substring(0, 3)
             while (true) {
-                val line = r.readLine() ?: throw IOException("Pelayan menutup sambungan")
+                val line = r.readLine() ?: throw IOException("Server closed the connection")
                 sb.append('\n').append(line)
                 if (line == prefix || (line.length >= 4 && line.startsWith(prefix) && line[3] == ' ')) break
             }

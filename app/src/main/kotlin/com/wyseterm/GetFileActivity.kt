@@ -1,6 +1,5 @@
 package com.wyseterm
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -21,8 +20,6 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -39,7 +36,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /** "Get File": downloads a report from the server over FTP or SFTP and saves it on this device. */
-class GetFileActivity : Activity() {
+class GetFileActivity : BaseActivity() {
     private val prefs by lazy { getSharedPreferences("wyseterm", MODE_PRIVATE) }
     private val ui = Handler(Looper.getMainLooper())
 
@@ -52,8 +49,7 @@ class GetFileActivity : Activity() {
     private lateinit var source: AutoCompleteTextView
     private lateinit var saveName: EditText
     private lateinit var folderText: TextView
-    private lateinit var ascii: RadioButton
-    private lateinit var binary: RadioButton
+    private lateinit var typeSeg: Segmented
     private lateinit var status: TextView
     private lateinit var progress: ProgressBar
     private lateinit var getButton: Button
@@ -82,116 +78,117 @@ class GetFileActivity : Activity() {
         legacySsh = cfg?.legacySsh ?: false
         treeUri = restoreTreeUri()
 
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(pal.bg)
+        }
+        root.addView(appBar("Get File", showBack = true))
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(20))
+            setPadding(dp(16), 0, dp(16), dp(24))
         }
-        form.addView(TextView(this).apply { text = "Get File"; textSize = 24f })
 
-        form.addView(label("Protokol pemindahan fail"))
-        protocol = Spinner(this).apply {
-            adapter = ArrayAdapter(this@GetFileActivity, android.R.layout.simple_spinner_dropdown_item, listOf("FTP", "SFTP (melalui SSH)"))
-            setSelection(prefs.getInt("gf_proto", 0).coerceIn(0, 1))
-        }
-        form.addView(protocol)
-        val ftpWarning = TextView(this).apply {
-            text = "FTP tidak disulitkan: nama pengguna dan kata laluan dihantar sebagai teks biasa. Guna SFTP jika server menyokong SSH."
-            textSize = 12f
-            setTextColor(0xFF8A5A00.toInt())
-        }
-        form.addView(ftpWarning)
+        // ---- Server
+        form.addView(caption(tr("SERVER", "SERVER")))
+        val serverCard = card()
+        serverCard.addView(label(tr("Protokol pemindahan fail", "File transfer protocol")))
+        protocol = spinner(listOf("FTP", tr("SFTP (melalui SSH)", "SFTP (over SSH)")), prefs.getInt("gf_proto", 0).coerceIn(0, 1))
+        serverCard.addView(boxed(protocol), fieldParams())
+        val ftpWarning = tv(
+            tr(
+                "FTP tidak disulitkan: nama pengguna dan kata laluan dihantar sebagai teks biasa. Guna SFTP jika server menyokong SSH.",
+                "FTP is not encrypted: the username and password are sent as plain text. Use SFTP if the server supports SSH.",
+            ),
+            12f,
+            0xFFB26A00.toInt(),
+        ).apply { setPadding(dp(2), dp(8), 0, 0) }
+        serverCard.addView(ftpWarning)
 
-        form.addView(label("Nama hos jauh"))
-        host = autoComplete("contoh: 192.168.1.10", "", history("gf_hosts"))
-        form.addView(host)
+        serverCard.addView(label(tr("Nama hos jauh", "Remote host name")))
+        host = autoComplete(tr("contoh: 192.168.1.10", "e.g. 192.168.1.10"), "", history("gf_hosts"))
+        serverCard.addView(host, fieldParams())
         useCurrentHost = CheckBox(this).apply {
-            text = "Guna hos semasa" + if (currentHost.isNotEmpty()) " ($currentHost)" else ""
+            text = tr("Guna hos semasa", "Use current host") + if (currentHost.isNotEmpty()) " ($currentHost)" else ""
+            setTextColor(pal.text)
             isEnabled = currentHost.isNotEmpty()
             isChecked = currentHost.isNotEmpty() && prefs.getBoolean("gf_usecurrent", true)
         }
-        form.addView(useCurrentHost)
+        serverCard.addView(useCurrentHost)
 
-        form.addView(label("Port"))
-        port = edit("", prefs.getString("gf_port", null) ?: "21", InputType.TYPE_CLASS_NUMBER)
-        form.addView(port)
+        serverCard.addView(label("Port"))
+        port = input("", prefs.getString("gf_port", null) ?: "21", InputType.TYPE_CLASS_NUMBER)
+        serverCard.addView(port, fieldParams())
 
-        form.addView(label("Nama pengguna (kosong = anonymous untuk FTP)"))
-        user = edit("", prefs.getString("gf_user", prefs.getString("user", "")) ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
-        form.addView(user)
-        form.addView(label("Kata laluan (tidak disimpan)"))
-        password = edit("", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        form.addView(password)
+        serverCard.addView(label(tr("Nama pengguna (kosong = anonymous untuk FTP)", "Username (empty = anonymous for FTP)")))
+        user = input("", prefs.getString("gf_user", prefs.getString("user", "")) ?: "", TEXT_PLAIN)
+        serverCard.addView(user, fieldParams())
+        serverCard.addView(label(tr("Kata laluan (tidak disimpan)", "Password (not saved)")))
+        password = input("", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        serverCard.addView(password, fieldParams())
+        form.addView(serverCard, cardParams().apply { topMargin = 0 })
 
-        form.addView(label("Fail sumber untuk diambil"))
-        source = autoComplete("contoh: /reports/SA.", "", history("gf_sources"))
-        form.addView(source)
+        // ---- File
+        form.addView(caption(tr("FAIL", "FILE")))
+        val fileCard = card()
+        fileCard.addView(label(tr("Fail sumber untuk diambil", "Source file to get")))
+        source = autoComplete(tr("contoh: /reports/SA.", "e.g. /reports/SA."), "", history("gf_sources"))
+        fileCard.addView(source, fieldParams())
 
-        form.addView(label("Simpan sebagai"))
-        saveName = edit("", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
-        form.addView(saveName)
+        fileCard.addView(label(tr("Simpan sebagai", "Save as")))
+        saveName = input("", "", TEXT_PLAIN)
+        fileCard.addView(saveName, fieldParams())
 
-        form.addView(label("Folder simpanan"))
-        folderText = TextView(this).apply { textSize = 14f }
-        form.addView(folderText)
+        fileCard.addView(label(tr("Folder simpanan", "Save folder")))
+        folderText = tv("", 14f, pal.text)
+        fileCard.addView(folderText)
         val folderRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        folderRow.addView(Button(this).apply {
-            text = "Pilih folder"
-            setAllCaps(false)
-            setOnClickListener { pickFolder() }
-        })
-        folderRow.addView(Button(this).apply {
-            text = "Lalai (Muat Turun)"
-            setAllCaps(false)
-            setOnClickListener {
+        folderRow.addView(button(tr("Pilih folder", "Choose folder"), BtnKind.TONAL) { pickFolder() })
+        folderRow.addView(
+            button(tr("Lalai (Muat Turun)", "Default (Downloads)"), BtnKind.TEXT) {
                 treeUri = null
                 prefs.edit().remove("gf_tree").apply()
                 updateFolderText()
-            }
-        })
-        form.addView(folderRow)
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8) },
+        )
+        fileCard.addView(folderRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
-        form.addView(label("Jenis pemindahan"))
-        val typeGroup = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        ascii = RadioButton(this).apply { text = "ASCII (teks)"; id = View.generateViewId() }
-        binary = RadioButton(this).apply { text = "Binary"; id = View.generateViewId() }
-        typeGroup.addView(ascii)
-        typeGroup.addView(binary)
-        form.addView(typeGroup)
+        fileCard.addView(label(tr("Jenis pemindahan", "Transfer type")))
+        typeSeg = segmented(listOf(tr("ASCII (teks)", "ASCII (text)"), "Binary"), if (prefs.getBoolean("gf_ascii", false)) 0 else 1) { updateAutoName() }
+        fileCard.addView(typeSeg.view, fieldParams())
+        form.addView(fileCard, cardParams())
 
+        // ---- Progress
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
             visibility = View.GONE
+            progressTintList = android.content.res.ColorStateList.valueOf(pal.primary)
         }
         form.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
-        status = TextView(this).apply { textSize = 14f }
+        status = tv("", 14f, pal.text).apply { setPadding(dp(2), dp(8), 0, 0) }
         form.addView(status)
 
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        getButton = Button(this).apply {
-            text = "Get File"
-            setAllCaps(false)
-            setOnClickListener { startTransfer() }
-        }
-        openButton = Button(this).apply {
-            text = "Buka"
-            setAllCaps(false)
-            visibility = View.GONE
-            setOnClickListener { openSaved() }
-        }
-        closeButton = Button(this).apply {
-            text = "Tutup"
-            setAllCaps(false)
-            setOnClickListener { onCloseClicked() }
-        }
-        buttons.addView(getButton)
-        buttons.addView(openButton)
-        buttons.addView(closeButton)
-        form.addView(buttons)
+        root.addView(ScrollView(this).apply { addView(form) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        inputs = listOf(protocol, host, useCurrentHost, port, user, password, source, saveName, ascii, binary)
+        // ---- Bottom bar
+        getButton = button("Get File", BtnKind.PRIMARY) { startTransfer() }
+        openButton = button(tr("Buka", "Open"), BtnKind.TONAL) { openSaved() }.apply { visibility = View.GONE }
+        closeButton = button(tr("Tutup", "Close"), BtnKind.TEXT) { onCloseClicked() }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setBackgroundColor(pal.surface)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+        }
+        bar.addView(closeButton)
+        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        bar.addView(openButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) })
+        bar.addView(getButton)
+        root.addView(bar)
+
+        inputs = listOf(protocol, host, useCurrentHost, port, user, password, source, saveName, typeSeg.view)
 
         // Initial state
-        (if (prefs.getBoolean("gf_ascii", false)) ascii else binary).isChecked = true
         applyUseCurrentHost()
         updateFolderText()
         ftpWarning.visibility = if (protocol.selectedItemPosition == 0) View.VISIBLE else View.GONE
@@ -212,25 +209,14 @@ class GetFileActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) = updateAutoName()
         })
-        typeGroup.setOnCheckedChangeListener { _, _ -> updateAutoName() }
         updateAutoName()
 
-        setContentView(ScrollView(this).apply { addView(form) })
+        setContentView(root)
     }
 
     // ------------------------------------------------------------------ form helpers
 
-    private fun label(text: String) = TextView(this).apply {
-        this.text = text
-        textSize = 13f
-        setPadding(0, dp(12), 0, 0)
-    }
-
-    private fun edit(hint: String, value: String, type: Int) = EditText(this).apply {
-        this.hint = hint
-        setText(value)
-        inputType = type
-    }
+    private fun label(text: String) = tv(text, 13f, pal.muted).apply { setPadding(dp(2), dp(12), 0, dp(6)) }
 
     private fun autoComplete(hint: String, value: String, items: List<String>) = AutoCompleteTextView(this).apply {
         this.hint = hint
@@ -239,6 +225,7 @@ class GetFileActivity : Activity() {
         threshold = 1
         setAdapter(ArrayAdapter(this@GetFileActivity, android.R.layout.simple_dropdown_item_1line, items))
         setOnClickListener { if (items.isNotEmpty()) showDropDown() }
+        styleField(this)
     }
 
     private fun history(key: String): List<String> =
@@ -261,8 +248,8 @@ class GetFileActivity : Activity() {
 
     private fun suggestName(src: String): String {
         var n = src.trim().trimEnd('/').substringAfterLast('/').trim().trimEnd('.')
-        if (n.isEmpty()) n = "laporan"
-        if (ascii.isChecked && '.' !in n) n += ".txt"
+        if (n.isEmpty()) n = tr("laporan", "report")
+        if (typeSeg.selected == 0 && '.' !in n) n += ".txt"
         return n
     }
 
@@ -285,7 +272,7 @@ class GetFileActivity : Activity() {
 
     private fun updateFolderText() {
         val t = treeUri
-        folderText.text = if (t != null) FileSaver.describeTree(t) else "Muat Turun / WyseTerm (lalai)"
+        folderText.text = if (t != null) FileSaver.describeTree(t) else tr("Muat Turun / WyseTerm (lalai)", "Downloads / WyseTerm (default)")
     }
 
     private fun pickFolder() {
@@ -297,7 +284,7 @@ class GetFileActivity : Activity() {
         try {
             startActivityForResult(intent, REQ_TREE)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "Tiada aplikasi pemilih folder pada peranti ini", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Tiada aplikasi pemilih folder pada peranti ini", "No folder picker app on this device"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -325,26 +312,26 @@ class GetFileActivity : Activity() {
         val useSftp = protocol.selectedItemPosition == 1
         val hostText = host.text.toString().trim()
         if (hostText.isEmpty()) {
-            host.error = "Wajib diisi"
+            host.error = tr("Wajib diisi", "Required")
             return
         }
         val src = source.text.toString().trim()
         if (src.isEmpty()) {
-            source.error = "Wajib diisi"
+            source.error = tr("Wajib diisi", "Required")
             return
         }
         if ('\n' in src || '\r' in src) {
-            source.error = "Laluan tidak boleh mengandungi baris baru"
+            source.error = tr("Laluan tidak boleh mengandungi baris baru", "The path cannot contain a line break")
             return
         }
         val userText = user.text.toString().trim()
         if (useSftp && userText.isEmpty()) {
-            user.error = "Wajib untuk SFTP"
+            user.error = tr("Wajib untuk SFTP", "Required for SFTP")
             return
         }
         val name = saveName.text.toString().trim().ifEmpty { suggestName(src) }
         val portNum = port.text.toString().toIntOrNull()?.takeIf { it in 1..65535 } ?: if (useSftp) 22 else 21
-        val isAscii = ascii.isChecked
+        val isAscii = typeSeg.selected == 0
         val pass = password.text.toString()
         val mime = if (isAscii) "text/plain" else "application/octet-stream"
         val tree = treeUri
@@ -364,7 +351,7 @@ class GetFileActivity : Activity() {
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(window.decorView.windowToken, 0)
         openUri = null
         openButton.visibility = View.GONE
-        status.text = "Menyambung ke $hostText..."
+        status.text = tr("Menyambung ke $hostText...", "Connecting to $hostText...")
         progress.visibility = View.VISIBLE
         progress.isIndeterminate = true
         setRunning(true)
@@ -404,7 +391,7 @@ class GetFileActivity : Activity() {
                         postProgress(n, size)
                     }
                 }
-                val s = saved ?: throw IOException("Tiada data diterima")
+                val s = saved ?: throw IOException(tr("Tiada data diterima", "No data received"))
                 val finalName = saver.finish(s)
                 val doneBytes = total
                 ui.post { showDone(s, finalName, mime, doneBytes) }
@@ -429,7 +416,7 @@ class GetFileActivity : Activity() {
             host.isEnabled = false
         }
         getButton.isEnabled = !value
-        closeButton.text = if (value) "Batal" else "Tutup"
+        closeButton.text = if (value) tr("Batal", "Cancel") else tr("Tutup", "Close")
     }
 
     private fun postProgress(bytes: Long, size: Long?) {
@@ -441,17 +428,17 @@ class GetFileActivity : Activity() {
             if (size != null && size > 0) {
                 progress.isIndeterminate = false
                 progress.progress = (bytes * 1000 / size).toInt().coerceIn(0, 1000)
-                status.text = "Mengambil... ${formatSize(bytes)} / ${formatSize(size)}"
+                status.text = tr("Mengambil... ", "Fetching... ") + "${formatSize(bytes)} / ${formatSize(size)}"
             } else {
                 progress.isIndeterminate = true
-                status.text = "Mengambil... ${formatSize(bytes)}"
+                status.text = tr("Mengambil... ", "Fetching... ") + formatSize(bytes)
             }
         }
     }
 
     private fun showDone(saved: FileSaver.Saved, finalName: String, mime: String, bytes: Long) {
         progress.visibility = View.GONE
-        status.text = "Siap: $finalName (${formatSize(bytes)})\nDisimpan di: ${saved.folderDescription}"
+        status.text = tr("Siap: ", "Done: ") + "$finalName (${formatSize(bytes)})\n" + tr("Disimpan di: ", "Saved in: ") + saved.folderDescription
         if (saved.uri != null) {
             openUri = saved.uri
             openMime = mime
@@ -461,21 +448,21 @@ class GetFileActivity : Activity() {
 
     private fun showError(e: Exception) {
         progress.visibility = View.GONE
-        status.text = if (e is TransferCancelledException) "Dibatalkan." else "Gagal: " + friendly(e)
+        status.text = if (e is TransferCancelledException) tr("Dibatalkan.", "Cancelled.") else tr("Gagal: ", "Failed: ") + friendly(e)
     }
 
     private fun friendly(e: Exception): String {
         val msg = e.message.orEmpty()
         return when {
-            e is FtpException && e.code == 530 -> "log masuk gagal (nama pengguna atau kata laluan salah)"
-            e is FtpException && e.code == 550 -> "fail tidak dijumpai atau tiada kebenaran ($msg)"
-            e is UnknownHostException -> "hos tidak dijumpai"
-            e is ConnectException || e is NoRouteToHostException -> "tidak dapat bersambung ke hos (semak alamat, port dan rangkaian)"
-            e is SocketTimeoutException -> "masa tamat, server tidak menjawab"
-            msg.contains("Auth fail", ignoreCase = true) -> "log masuk gagal (nama pengguna atau kata laluan salah)"
-            msg.contains("No such file", ignoreCase = true) -> "fail tidak dijumpai"
-            msg.contains("Permission denied", ignoreCase = true) -> "tiada kebenaran untuk membaca fail itu"
-            msg.contains("reject HostKey", ignoreCase = true) -> "kunci hos ditolak (kunci server berubah sejak sambungan lepas)"
+            e is FtpException && e.code == 530 -> tr("log masuk gagal (nama pengguna atau kata laluan salah)", "login failed (wrong username or password)")
+            e is FtpException && e.code == 550 -> tr("fail tidak dijumpai atau tiada kebenaran ($msg)", "file not found or no permission ($msg)")
+            e is UnknownHostException -> tr("hos tidak dijumpai", "host not found")
+            e is ConnectException || e is NoRouteToHostException -> tr("tidak dapat bersambung ke hos (semak alamat, port dan rangkaian)", "cannot connect to the host (check the address, port and network)")
+            e is SocketTimeoutException -> tr("masa tamat, server tidak menjawab", "timed out, the server did not answer")
+            msg.contains("Auth fail", ignoreCase = true) -> tr("log masuk gagal (nama pengguna atau kata laluan salah)", "login failed (wrong username or password)")
+            msg.contains("No such file", ignoreCase = true) -> tr("fail tidak dijumpai", "file not found")
+            msg.contains("Permission denied", ignoreCase = true) -> tr("tiada kebenaran untuk membaca fail itu", "no permission to read that file")
+            msg.contains("reject HostKey", ignoreCase = true) -> tr("kunci hos ditolak (kunci server berubah sejak sambungan lepas)", "host key rejected (the server key changed since the last connection)")
             msg.isNotEmpty() -> msg
             else -> e.javaClass.simpleName
         }
@@ -484,7 +471,7 @@ class GetFileActivity : Activity() {
     private fun formatSize(bytes: Long): String = when {
         bytes >= 1024L * 1024 -> String.format("%.1f MB", bytes / 1048576.0)
         bytes >= 1024 -> String.format("%.1f KB", bytes / 1024.0)
-        else -> "$bytes bait"
+        else -> "$bytes " + tr("bait", "bytes")
     }
 
     private fun openSaved() {
@@ -493,13 +480,13 @@ class GetFileActivity : Activity() {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "Tiada aplikasi untuk membuka fail ini", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Tiada aplikasi untuk membuka fail ini", "No app can open this file"), Toast.LENGTH_LONG).show()
         }
     }
 
     private fun onCloseClicked() {
         if (running) {
-            status.text = "Membatalkan..."
+            status.text = tr("Membatalkan...", "Cancelling...")
             ftp?.cancel()
             sftp?.cancel()
         } else {

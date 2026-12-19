@@ -50,10 +50,10 @@ data class Profile(
     val printMode: Int = 0,
 )
 
-val PRINT_MODE_NAMES = listOf(
-    "Tanya setiap kali",
-    "Dialog cetak Android (pilih printer atau Simpan sebagai PDF)",
-    "Simpan PDF terus (Download/WyseTerm)",
+fun printModeNames(): List<String> = listOf(
+    tr("Tanya setiap kali", "Ask every time"),
+    tr("Dialog cetak Android (pilih printer atau Simpan sebagai PDF)", "Android print dialog (choose a printer or Save as PDF)"),
+    tr("Simpan PDF terus (Download/WyseTerm)", "Save PDF directly (Download/WyseTerm)"),
 )
 
 /** Saved profiles, kept as JSON in the app's private preferences. */
@@ -147,8 +147,19 @@ class Tab(
     val settings: ConnectionSettings,
     val session: TerminalSession,
 ) {
+    /** 0 = connecting, 1 = connected, 2 = closed, 3 = error (see [stateDetail]). */
     @Volatile
-    var state = "Menyambung..."
+    var stateCode = 0
+
+    @Volatile
+    var stateDetail: String? = null
+
+    fun stateText(): String = when (stateCode) {
+        0 -> tr("Menyambung...", "Connecting...")
+        1 -> tr("Bersambung", "Connected")
+        2 -> tr("Sambungan ditutup", "Connection closed")
+        else -> tr("Ralat: ", "Error: ") + stateDetail.orEmpty()
+    }
 
     @Volatile
     var closed = false
@@ -192,12 +203,13 @@ object SessionManager {
         val tab = Tab(title, settings, session)
         session.onUpdate = { tab.onScreen?.invoke() }
         session.onConnected = {
-            tab.state = "Bersambung"
+            tab.stateCode = 1
             tab.onState?.invoke()
         }
         session.onClosed = { error ->
             tab.closed = true
-            tab.state = if (error == null) "Sambungan ditutup" else "Ralat: $error"
+            tab.stateCode = if (error == null) 2 else 3
+            tab.stateDetail = error
             tab.onState?.invoke()
         }
         session.emulator.onBell = { tab.onBell?.invoke() }
@@ -224,7 +236,7 @@ object SessionManager {
     }
 }
 
-val COLOR_NAMES = arrayOf("Putih", "Hijau", "Ambar")
+fun colourNames(): List<String> = listOf(tr("Putih", "White"), tr("Hijau", "Green"), tr("Ambar", "Amber"))
 val COLOR_VALUES = intArrayOf(0xFFE6E6E6.toInt(), 0xFF33FF66.toInt(), 0xFFFFB000.toInt())
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

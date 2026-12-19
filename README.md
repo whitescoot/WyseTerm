@@ -14,6 +14,8 @@ Keperluan: Android 8.0 (API 26) ke atas. Gradle wrapper tidak disertakan; Androi
 
 ## Guna
 
+**Tetapan aplikasi** (ikon ⚙ di senarai profil): bahasa (Bahasa Melayu, English atau ikut sistem) dan tema (terang, gelap atau ikut sistem). Perubahan berkuat kuasa serta-merta.
+
 Skrin pertama ialah **senarai profil**. Tekan **+** untuk menambah profil (nama, hos, port, protokol, emulasi, saiz, warna, Backspace) dan **Simpan**. Ketik profil untuk membuka sesi; ketik **⋮** (atau tekan lama) untuk Edit, Duplikat atau Padam.
 
 - **Tab:** setiap sambungan dibuka sebagai tab di skrin terminal. Profil yang sama boleh dibuka berkali-kali. Butang **+** di sebelah tab membuka senarai profil untuk tab baharu. **Tutup** menamatkan tab yang sedang dilihat. Butang Back hanya keluar ke senarai dan sesi terus berjalan (selagi Android tidak mematikan aplikasi).
@@ -23,7 +25,7 @@ Skrin pertama ialah **senarai profil**. Tekan **+** untuk menambah profil (nama,
 - **Emulasi:** Wyse 60 atau Wyse 50 (atribut `ESC G` disimpan pada setiap aksara, tidak memakan sel; atribut protect Wyse 50 turut dipaparkan), atau **Wyse 50 (cookie)** untuk hos yang benar-benar guna magic cookie (terminfo `wy50-mc`, atribut memakan satu sel).
 - **Nama terminal:** nilai TERM untuk SSH, atau jenis terminal yang dilaporkan melalui telnet. Tukar kepada `wy60` / `wy50` kalau server anda guna nama terminfo itu.
 - **SSH lama:** tandakan jika server lama gagal berunding algoritma (SCO, AIX dan sebagainya).
-- **Kekunci Backspace:** "Automatik" (lalai) hantar `^H` lalu `^X` selagi skrin borang 4GL aktif (hos alamatkan kursor dengan `ESC =`), dan `^H` sahaja di shell. Penanda `ESC & o` pada prompt atau arahan padam skrin menamatkan mod borang. Butang **BS** di bar atas boleh paksa 4GL atau Shell. Pilihan tetap lain: `^H ^X` sentiasa, `^H` sahaja, atau DEL.
+- **Kekunci Backspace:** "Automatik" (lalai) hantar `^H` lalu `^X` selagi skrin borang 4GL aktif (hos alamatkan kursor dengan `ESC =`), dan `^H` sahaja di shell. Penanda `ESC & o` pada prompt atau arahan padam skrin menamatkan mod borang. Menu **⋮** di bar atas boleh menukar mod Backspace antara Auto, 4GL dan Shell. Pilihan tetap lain: `^H ^X` sentiasa, `^H` sahaja, atau DEL.
 
 Bar kekunci di bawah skrin ada Esc, Tab, Ctrl dan Shift (sekali tekan untuk aksara/kekunci seterusnya), anak panah, Home, PgUp/PgDn, Ins/Del, InsLn/DelLn, ClrLn/ClrScr dan F1 hingga F16. Tekan **Shift** dahulu untuk menghantar Shift+Fn. Papan kekunci fizikal juga disokong (F1 hingga F12, Ctrl+huruf, anak panah dan sebagainya).
 
