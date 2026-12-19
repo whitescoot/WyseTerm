@@ -18,7 +18,7 @@ Keperluan: Android 8.0 (API 26) ke atas. Gradle wrapper tidak disertakan; Androi
 
 Skrin pertama ialah **senarai profil**. Tekan **+** untuk menambah profil (nama, hos, port, protokol, emulasi, saiz, warna, Backspace) dan **Simpan**. Ketik profil untuk membuka sesi; ketik **⋮** (atau tekan lama) untuk Edit, Duplikat atau Padam.
 
-- **Tab:** setiap sambungan dibuka sebagai tab di skrin terminal. Profil yang sama boleh dibuka berkali-kali. Butang **+** di sebelah tab membuka senarai profil untuk tab baharu. **Tutup** menamatkan tab yang sedang dilihat. Butang Back hanya keluar ke senarai dan sesi terus berjalan (selagi Android tidak mematikan aplikasi).
+- **Tab:** setiap sambungan dibuka sebagai tab di skrin terminal. Profil yang sama boleh dibuka berkali-kali. Butang **+** di sebelah tab membuka senarai profil untuk tab baharu. Setiap tab ada titik status (hijau = bersambung, kuning = menyambung, merah = terputus), label **TELNET** atau **SSH**, dan **✕** untuk menutupnya. Bila sambungan terputus atau tamat masa, bar merah muncul dengan butang **Sambung semula** (SSH bertanya kata laluan semula; ia tidak disimpan). Butang Back hanya keluar ke senarai dan sesi terus berjalan (selagi Android tidak mematikan aplikasi).
 - **Kata laluan** tidak disimpan. SSH akan bertanya setiap kali menyambung; untuk telnet, server biasanya minta login sendiri di skrin.
 - Tetapan tunggal versi lama ditukar menjadi satu profil secara automatik.
 

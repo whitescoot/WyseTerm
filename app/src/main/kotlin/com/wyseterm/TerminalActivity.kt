@@ -12,8 +12,15 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -29,6 +36,8 @@ class TerminalActivity : BaseActivity() {
     private lateinit var term: TerminalView
     private lateinit var status: TextView
     private lateinit var tabStrip: LinearLayout
+    private lateinit var reconnectBar: LinearLayout
+    private lateinit var reconnectText: TextView
     private var ctrlButton: TextView? = null
     private var shiftButton: TextView? = null
 
@@ -109,19 +118,44 @@ class TerminalActivity : BaseActivity() {
         tabStrip.removeAllViews()
         for ((i, tab) in SessionManager.tabs.withIndex()) {
             val active = i == SessionManager.current
-            val label = tv(
-                if (tab.closed) tab.title + " \u2715" else tab.title,
-                13f,
-                if (active) pal.onPrimary else pal.muted,
-                bold = active,
-            ).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(14), 0, dp(14), 0)
+            val fg = if (active) pal.onPrimary else pal.text
+            val dot = when {
+                tab.closed -> 0xFFFF5C5C.toInt()
+                tab.stateCode == 1 -> 0xFF2EC27E.toInt()
+                else -> 0xFFF5A524.toInt()
+            }
+            val text = SpannableStringBuilder()
+            text.append("\u25CF ")
+            text.setSpan(ForegroundColorSpan(dot), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val titleStart = text.length
+            text.append(tab.title)
+            if (active) text.setSpan(StyleSpan(Typeface.BOLD), titleStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val tagStart = text.length
+            text.append("  " + tab.protocolName.uppercase())
+            text.setSpan(RelativeSizeSpan(0.7f), tagStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.setSpan(ForegroundColorSpan(if (active) pal.onPrimary else pal.muted), tagStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+            val pill = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 background = withRipple(shape(if (active) pal.primary else pal.chip, 16), 16)
+                setPadding(dp(12), 0, 0, 0)
                 setOnClickListener { selectTab(i) }
             }
+            pill.addView(TextView(this).apply {
+                this.text = text
+                textSize = 13f
+                setTextColor(fg)
+            })
+            pill.addView(
+                tv("\u2715", 14f, fg).apply {
+                    gravity = Gravity.CENTER
+                    setOnClickListener { closeTab(tab) }
+                },
+                LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.MATCH_PARENT),
+            )
             tabStrip.addView(
-                label,
+                pill,
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { rightMargin = dp(6) },
             )
         }
@@ -190,6 +224,20 @@ class TerminalActivity : BaseActivity() {
         )
         root.addView(tabRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
 
+        reconnectText = tv("", 13f, pal.text).apply { maxLines = 2 }
+        reconnectBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(if (pal.dark) 0xFF3A1F22.toInt() else 0xFFFDE8E8.toInt())
+            setPadding(dp(14), dp(8), dp(10), dp(8))
+            visibility = android.view.View.GONE
+        }
+        reconnectBar.addView(reconnectText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        reconnectBar.addView(
+            button(tr("Sambung semula", "Reconnect"), BtnKind.PRIMARY) { reconnectCurrent() }.apply { minHeight = dp(36); minimumHeight = dp(36) },
+        )
+        root.addView(reconnectBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         term = TerminalView(this)
         root.addView(term, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
@@ -213,6 +261,7 @@ class TerminalActivity : BaseActivity() {
         val tab = SessionManager.currentTab() ?: return
         val items = arrayOf(
             tr("Backspace: ", "Backspace: ") + bsName(tab.backspaceMode) + tr("  (ketik untuk tukar)", "  (tap to change)"),
+            tr("Sambung semula", "Reconnect"),
             tr("Log diagnostik", "Diagnostic log"),
             tr("Tutup sesi ini", "Close this session"),
         )
@@ -226,8 +275,9 @@ class TerminalActivity : BaseActivity() {
                         Toast.makeText(this, "Backspace: " + bsName(tab.backspaceMode), Toast.LENGTH_SHORT).show()
                         term.requestFocus()
                     }
-                    1 -> showLog()
-                    2 -> closeCurrentTab()
+                    1 -> reconnectCurrent()
+                    2 -> showLog()
+                    3 -> closeTab(tab)
                 }
             }
             .show()
@@ -308,9 +358,11 @@ class TerminalActivity : BaseActivity() {
 
     private fun updateStatus() {
         val tab = SessionManager.currentTab() ?: return
+        reconnectBar.visibility = if (tab.closed) android.view.View.VISIBLE else android.view.View.GONE
+        reconnectText.text = tab.stateText()
         val message = tab.session.emulator.statusText()
         status.text = buildString {
-            append(tab.settings.host).append(" \u00B7 ").append(tab.stateText())
+            append(tab.protocolName).append(" \u00B7 ").append(tab.settings.host).append(" \u00B7 ").append(tab.stateText())
             if (message.isNotBlank()) append(" \u00B7 ").append(message.trim())
         }
     }
@@ -341,9 +393,8 @@ class TerminalActivity : BaseActivity() {
             .show()
     }
 
-    /** Ends the visible session. Leaving the screen with Back keeps every session running. */
-    private fun closeCurrentTab() {
-        val tab = SessionManager.currentTab() ?: return
+    /** Ends a session. Leaving the screen with Back keeps every session running. */
+    private fun closeTab(tab: Tab) {
         if (tab.closed || !tab.session.isOpen) {
             doClose(tab)
             return
@@ -353,6 +404,31 @@ class TerminalActivity : BaseActivity() {
             .setPositiveButton(tr("Ya", "Yes")) { _, _ -> doClose(tab) }
             .setNegativeButton(tr("Tidak", "No"), null)
             .show()
+    }
+
+    /** Connects the visible session again. SSH asks for the password again; it is never stored. */
+    private fun reconnectCurrent() {
+        val tab = SessionManager.currentTab() ?: return
+        if (!tab.settings.ssh) {
+            doReconnect(tab, "")
+            return
+        }
+        val input = EditText(this).apply {
+            hint = tr("Kata laluan", "Password")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle("${tab.profile.user}@${tab.settings.host}")
+            .setView(input)
+            .setPositiveButton(tr("Sambung", "Connect")) { _, _ -> doReconnect(tab, input.text.toString()) }
+            .setNegativeButton(tr("Batal", "Cancel"), null)
+            .show()
+    }
+
+    private fun doReconnect(tab: Tab, password: String) {
+        SessionManager.reconnect(this, tab, password)
+        attach(tab)
+        selectTab(SessionManager.tabs.indexOf(tab))
     }
 
     // ------------------------------------------------------------------ printing

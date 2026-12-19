@@ -13,11 +13,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.wyseterm.core.TelnetTransport
-import com.wyseterm.core.TerminalSession
-import com.wyseterm.core.Transport
-import com.wyseterm.core.WyseEmulator
-import java.io.File
 import java.util.UUID
 
 /**
@@ -226,39 +221,8 @@ class ProfileListActivity : BaseActivity() {
     }
 
     private fun open(p: Profile, password: String) {
-        val (cols, rows) = SCREEN_SIZES[p.size.coerceIn(0, SCREEN_SIZES.lastIndex)]
-        val mode = modeFor(p.emulation)
-        val term = p.term.ifBlank { defaultTermFor(p.emulation) }
-        val transport: Transport = if (p.ssh) {
-            SshTransport(
-                host = p.host,
-                port = p.port,
-                user = p.user,
-                password = password,
-                termType = term,
-                cols = cols,
-                rows = rows,
-                legacyAlgorithms = p.legacy,
-                knownHostsFile = File(filesDir, "known_hosts"),
-            )
-        } else {
-            TelnetTransport(p.host, p.port, term, cols, rows)
-        }
-        val session = TerminalSession(transport, WyseEmulator(cols, rows, mode))
-        SessionManager.open(
-            p.name,
-            ConnectionSettings(
-                host = p.host,
-                port = p.port,
-                ssh = p.ssh,
-                mode = mode,
-                colorScheme = p.colour,
-                backspaceMode = p.backspaceMode,
-                legacySsh = p.legacy,
-                printMode = p.printMode,
-            ),
-            session,
-        )
+        val (settings, session) = createSession(this, p, password)
+        SessionManager.open(p, settings, session)
         showTerminal()
         if (pick) finish()
     }

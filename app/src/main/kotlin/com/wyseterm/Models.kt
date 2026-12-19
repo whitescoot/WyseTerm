@@ -144,9 +144,12 @@ class ProfileStore(context: Context) {
 /** One open session shown as a tab in the terminal screen. */
 class Tab(
     val title: String,
+    val profile: Profile,
     val settings: ConnectionSettings,
-    val session: TerminalSession,
+    var session: TerminalSession,
 ) {
+    val protocolName: String get() = if (settings.ssh) "SSH" else "Telnet"
+
     /** 0 = connecting, 1 = connected, 2 = closed, 3 = error (see [stateDetail]). */
     @Volatile
     var stateCode = 0
@@ -158,7 +161,7 @@ class Tab(
         0 -> tr("Menyambung...", "Connecting...")
         1 -> tr("Bersambung", "Connected")
         2 -> tr("Sambungan ditutup", "Connection closed")
-        else -> tr("Ralat: ", "Error: ") + stateDetail.orEmpty()
+        else -> tr("Ralat: ", "Error: ") + friendlyError(stateDetail)
     }
 
     @Volatile
@@ -196,11 +199,20 @@ object SessionManager {
 
     fun currentTab(): Tab? = tabs.getOrNull(current)
 
-    fun open(profileName: String, settings: ConnectionSettings, session: TerminalSession): Tab {
-        var title = profileName
+    fun open(profile: Profile, settings: ConnectionSettings, session: TerminalSession): Tab {
+        var title = profile.name
         var n = 2
-        while (tabs.any { it.title == title }) title = "$profileName ($n)".also { n++ }
-        val tab = Tab(title, settings, session)
+        while (tabs.any { it.title == title }) title = "${profile.name} ($n)".also { n++ }
+        val tab = Tab(title, profile, settings, session)
+        bind(tab, session)
+        tabs.add(tab)
+        current = tabs.lastIndex
+        session.start()
+        return tab
+    }
+
+    /** Routes a session's events to its tab. */
+    private fun bind(tab: Tab, session: TerminalSession) {
         session.onUpdate = { tab.onScreen?.invoke() }
         session.onConnected = {
             tab.stateCode = 1
@@ -214,10 +226,28 @@ object SessionManager {
         }
         session.emulator.onBell = { tab.onBell?.invoke() }
         session.emulator.onPrintJob = { bytes -> tab.addPrintJob(bytes) }
-        tabs.add(tab)
-        current = tabs.lastIndex
-        session.start()
-        return tab
+    }
+
+    private fun unbind(session: TerminalSession) {
+        session.onUpdate = null
+        session.onConnected = null
+        session.onClosed = null
+        session.emulator.onBell = null
+        session.emulator.onPrintJob = null
+    }
+
+    /** Starts the tab's connection again with a new session (the old screen is dropped). */
+    fun reconnect(context: android.content.Context, tab: Tab, password: String) {
+        val old = tab.session
+        unbind(old)
+        old.close()
+        val (_, fresh) = createSession(context, tab.profile, password)
+        tab.session = fresh
+        tab.closed = false
+        tab.stateCode = 0
+        tab.stateDetail = null
+        bind(tab, fresh)
+        fresh.start()
     }
 
     fun close(tab: Tab) {
@@ -225,13 +255,11 @@ object SessionManager {
         tab.onState = null
         tab.onBell = null
         tab.onPrint = null
-        tab.session.emulator.onPrintJob = null
-        tab.session.onUpdate = null
-        tab.session.onConnected = null
-        tab.session.onClosed = null
-        tab.session.emulator.onBell = null
+        unbind(tab.session)
         tab.session.close()
+        val index = tabs.indexOf(tab)
         tabs.remove(tab)
+        if (index in 0 until current) current--
         current = current.coerceIn(0, maxOf(tabs.lastIndex, 0))
     }
 }
