@@ -67,6 +67,14 @@ class WyseEmulator(
     private var tabs = BooleanArray(cols)
     private val unknown = ArrayDeque<String>()
 
+    /**
+     * True while the host is drawing a full-screen form (it has addressed the cursor with ESC = since the
+     * last clear screen or shell-prompt marker). Used to pick the Backspace key code automatically.
+     */
+    @Volatile
+    var formActive = false
+        private set
+
     /** Called on BEL. May be invoked from the reader thread. */
     @Volatile
     var onBell: (() -> Unit)? = null
@@ -102,6 +110,7 @@ class WyseEmulator(
         protectOn = false
         protectAttr = 0
         statusLine = ""
+        formActive = false
         resetTabs()
     }
 
@@ -158,6 +167,7 @@ class WyseEmulator(
                 escape(b)
             }
             St.CUP_ROW -> {
+                formActive = true
                 cupRow = b - 0x20
                 st = St.CUP_COL
             }
@@ -209,6 +219,7 @@ class WyseEmulator(
                 // "ESC & o ... CR" is a host command for the terminal program (seen from HP-UX prompts,
                 // e.g. ESC & o F SetPropNow(...);AppRedraw(); CR). It is not text and is swallowed.
                 if (b == 'o'.code) {
+                    formActive = false // the shell is about to show its prompt
                     skipLeft = 0
                     st = St.HOSTCMD
                 } else {
@@ -385,6 +396,7 @@ class WyseEmulator(
     private fun home() = moveTo(0, 0)
 
     private fun clearScreenHome() {
+        formActive = false
         screen.clearAll()
         home()
     }

@@ -23,8 +23,10 @@ class TerminalView(context: Context) : View(context) {
     var emulator: WyseEmulator? = null
     var onSend: ((ByteArray) -> Unit)? = null
     var onModifiersChanged: (() -> Unit)? = null
-    /** 0 = BS then ^X (erases in Informix 4GL), 1 = BS only, 2 = DEL. */
+    /** 0 = automatic (^H ^X while a form is on screen, else ^H), 1 = ^H ^X (Informix 4GL), 2 = ^H only, 3 = DEL. */
     var backspaceMode = 0
+
+    private val ERASE = byteArrayOf(0x08, 0x18)
     var foreground: Int = 0xFFE6E6E6.toInt()
 
     /** One-shot modifiers armed from the on-screen key bar. */
@@ -210,9 +212,10 @@ class TerminalView(context: Context) : View(context) {
     fun sendBackspace() = send(backspaceBytes())
 
     private fun backspaceBytes(): ByteArray = when (backspaceMode) {
-        1 -> WyseKeys.BACKSPACE
-        2 -> WyseKeys.DEL_ASCII
-        else -> byteArrayOf(0x08, 0x18)
+        1 -> ERASE
+        2 -> WyseKeys.BACKSPACE
+        3 -> WyseKeys.DEL_ASCII
+        else -> if (emulator?.formActive == true) ERASE else WyseKeys.BACKSPACE
     }
 
     /** Returns true when the key was turned into terminal input. */

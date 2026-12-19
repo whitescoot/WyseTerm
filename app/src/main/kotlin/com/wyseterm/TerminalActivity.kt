@@ -102,10 +102,10 @@ class TerminalActivity : Activity() {
             maxLines = 1
         }
         bar.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val bsLabels = arrayOf("BS: 4GL", "BS: Shell", "BS: DEL")
-        val bsButton = smallButton(bsLabels[cfg.backspaceMode.coerceIn(0, 2)]) { }
+        val bsLabels = arrayOf("BS: Auto", "BS: 4GL", "BS: Shell", "BS: DEL")
+        val bsButton = smallButton(bsLabels[cfg.backspaceMode.coerceIn(0, 3)]) { }
         bsButton.setOnClickListener {
-            term.backspaceMode = if (term.backspaceMode == 0) 1 else 0
+            term.backspaceMode = when (term.backspaceMode) { 0 -> 1; 1 -> 2; else -> 0 }
             bsButton.text = bsLabels[term.backspaceMode]
             term.requestFocus()
         }

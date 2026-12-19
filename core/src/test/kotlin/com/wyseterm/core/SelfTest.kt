@@ -51,6 +51,7 @@ fun main() {
     crLfStream()
     byteDump()
     hostCommand()
+    formDetection()
     ftpClient()
 
     println("$checks checks, $failures failures")
@@ -328,6 +329,18 @@ private fun hostCommand() {
     val f = WyseEmulator(mode = WyseMode.WYSE50)
     f.put("a${E}&bc")
     eq("plain ESC & keeps following text", f.snapshot().line(0), "abc")
+}
+
+private fun formDetection() {
+    val e = WyseEmulator(mode = WyseMode.WYSE50)
+    eq("no form at start", e.formActive, false)
+    e.put(at(3, 4) + "menu")
+    eq("cursor addressing means form", e.formActive, true)
+    e.put("${E}&oFx();\r #FAIS> ")
+    eq("prompt marker ends form", e.formActive, false)
+    e.put(at(1, 1))
+    e.put("${E}*")
+    eq("clear screen ends form", e.formActive, false)
 }
 
 private fun byteDump() {

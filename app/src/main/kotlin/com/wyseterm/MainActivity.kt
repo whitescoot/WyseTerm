@@ -107,11 +107,12 @@ class MainActivity : Activity() {
         form.addView(label("Kekunci Backspace"))
         backspaceMode = spinner(
             listOf(
-                "Padam aksara (^H lalu ^X, untuk Informix 4GL)",
-                "Hantar BS sahaja (^H, gerak ke kiri)",
-                "Hantar DEL (0x7F)",
+                "Automatik (padam dalam borang 4GL, biasa di shell)",
+                "Padam aksara sentiasa (^H lalu ^X, Informix 4GL)",
+                "BS sahaja (^H)",
+                "DEL (0x7F)",
             ),
-            prefs.getInt("bsmode", 0),
+            prefs.getInt("bsmode2", 0),
         )
         form.addView(backspaceMode)
 
@@ -180,7 +181,7 @@ class MainActivity : Activity() {
             .putInt("size", size.selectedItemPosition)
             .putInt("colour", colour.selectedItemPosition)
             .putBoolean("legacy", legacy.isChecked)
-            .putInt("bsmode", backspaceMode.selectedItemPosition)
+            .putInt("bsmode2", backspaceMode.selectedItemPosition)
             .apply()
 
         val transport: Transport = if (useSsh) {

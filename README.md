@@ -19,7 +19,7 @@ Isi hos, port dan protokol. Untuk SSH, isi nama pengguna dan kata laluan. Untuk 
 - **Emulasi:** Wyse 60 atau Wyse 50 (atribut `ESC G` disimpan pada setiap aksara, tidak memakan sel; atribut protect Wyse 50 turut dipaparkan), atau **Wyse 50 (cookie)** untuk hos yang benar-benar guna magic cookie (terminfo `wy50-mc`, atribut memakan satu sel).
 - **Nama terminal:** nilai TERM untuk SSH, atau jenis terminal yang dilaporkan melalui telnet. Tukar kepada `wy60` / `wy50` kalau server anda guna nama terminfo itu.
 - **SSH lama:** tandakan jika server lama gagal berunding algoritma (SCO, AIX dan sebagainya).
-- **Kekunci Backspace:** "Padam aksara" (lalai) hantar `^H` lalu `^X` supaya aksara dipadam dalam Informix 4GL (di sana `^H` hanya gerak ke kiri). Pilih "BS sahaja" atau "DEL" untuk hos Unix/Linux biasa. Semasa sesi, butang **BS** di bar atas bertukar antara mod 4GL (`^H ^X`) dan mod Shell (`^H` sahaja).
+- **Kekunci Backspace:** "Automatik" (lalai) hantar `^H` lalu `^X` selagi skrin borang 4GL aktif (hos alamatkan kursor dengan `ESC =`), dan `^H` sahaja di shell. Penanda `ESC & o` pada prompt atau arahan padam skrin menamatkan mod borang. Butang **BS** di bar atas boleh paksa 4GL atau Shell. Pilihan tetap lain: `^H ^X` sentiasa, `^H` sahaja, atau DEL.
 
 Bar kekunci di bawah skrin ada Esc, Tab, Ctrl dan Shift (sekali tekan untuk aksara/kekunci seterusnya), anak panah, Home, PgUp/PgDn, Ins/Del, InsLn/DelLn, ClrLn/ClrScr dan F1 hingga F16. Tekan **Shift** dahulu untuk menghantar Shift+Fn. Papan kekunci fizikal juga disokong (F1 hingga F12, Ctrl+huruf, anak panah dan sebagainya).
 
