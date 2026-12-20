@@ -45,7 +45,7 @@ Tekan **Get File** pada bar atas skrin terminal. Isi:
 
 - **Protokol:** FTP atau SFTP (melalui SSH). SFTP disyorkan kerana disulitkan; FTP menghantar kata laluan sebagai teks biasa, jadi guna FTP hanya dalam rangkaian dalaman yang dipercayai.
 - **Nama hos jauh**, atau tandakan *Guna hos semasa*. Port, nama pengguna dan kata laluan diisi di bawahnya (kata laluan tidak disimpan). Untuk FTP, nama pengguna kosong bermaksud anonymous.
-- **Fail sumber**, contohnya `/reports/SA.`. Hos dan laluan yang pernah digunakan dicadangkan semula.
+- **Fail sumber**, contohnya `/path/laporan.txt`. Hos dan laluan yang pernah digunakan dicadangkan semula.
 - **Simpan sebagai** dan **Folder simpanan**. Lalai ialah `Download/WyseTerm` pada peranti (tiada kebenaran storan diperlukan). Tekan *Pilih folder* untuk memilih folder lain.
 - **ASCII atau Binary.** Gunakan ASCII untuk laporan teks (hujung baris disimpan sebagai CR LF, sama seperti pemindahan FTP ASCII) dan Binary untuk fail lain. Pada mod ASCII, nama tanpa sambungan diberi `.txt` supaya mudah dibuka.
 
@@ -56,7 +56,7 @@ Selepas siap, butang **Buka** membuka fail dengan aplikasi lain. Pemindahan bole
 Tekan **↑ Send** pada bar atas skrin terminal. Pelayan, port, nama pengguna dan sejarah hos dikongsi dengan Get File. Isi:
 
 - **Pilih fail** daripada peranti (pemilih fail Android, tiada kebenaran storan diperlukan).
-- **Simpan di server:** laluan fail penuh (`/tmp/data.txt`) atau folder yang berakhir dengan `/` (`/home/afiq/`, nama fail asal digunakan). Kosong bermaksud folder log masuk. Pada SFTP, laluan yang ialah folder juga dikenali sendiri.
+- **Simpan di server:** laluan fail penuh (`/tmp/data.txt`) atau folder yang berakhir dengan `/` (`/home/user/`, nama fail asal digunakan). Kosong bermaksud folder log masuk. Pada SFTP, laluan yang ialah folder juga dikenali sendiri.
 - **ASCII atau Binary.** ASCII menukar hujung baris Windows (CR LF) kepada gaya Unix (LF) untuk fail teks; guna Binary untuk fail lain.
 - **Timpa.** Secara lalai fail yang sudah wujud di server **tidak** diganti; tandakan *Timpa* untuk menggantikannya.
 - Nama fail dibersihkan untuk server Unix (ruang menjadi `_`, aksara pelik dibuang). Kata laluan tidak disimpan. Jika dibatalkan atau terputus di tengah jalan, fail yang separuh siap mungkin tertinggal di server.

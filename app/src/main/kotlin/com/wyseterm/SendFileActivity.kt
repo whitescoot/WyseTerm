@@ -101,7 +101,7 @@ class SendFileActivity : BaseActivity() {
         serverCard.addView(ftpWarning)
 
         serverCard.addView(label(tr("Nama hos jauh", "Remote host name")))
-        host = autoComplete(tr("contoh: 192.168.1.10", "e.g. 192.168.1.10"), history("gf_hosts"))
+        host = autoComplete(tr("contoh: server.example.com", "e.g. server.example.com"), history("gf_hosts"))
         serverCard.addView(host, fieldParams())
         useCurrentHost = CheckBox(this).apply {
             text = tr("Guna hos semasa", "Use current host") + if (currentHost.isNotEmpty()) " ($currentHost)" else ""
@@ -132,7 +132,7 @@ class SendFileActivity : BaseActivity() {
         fileCard.addView(chooseButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
         fileCard.addView(label(tr("Simpan di server (laluan fail, atau folder berakhir dengan /)", "Save on the server (file path, or a folder ending with /)")))
-        dest = autoComplete(tr("contoh: /home/afiq/ atau /tmp/data.txt", "e.g. /home/afiq/ or /tmp/data.txt"), history("sf_dests"))
+        dest = autoComplete(tr("contoh: /home/user/ atau /tmp/fail.txt", "e.g. /home/user/ or /tmp/file.txt"), history("sf_dests"))
         fileCard.addView(dest, fieldParams())
         fileCard.addView(
             tv(

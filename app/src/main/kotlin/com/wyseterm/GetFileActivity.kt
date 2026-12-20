@@ -105,7 +105,7 @@ class GetFileActivity : BaseActivity() {
         serverCard.addView(ftpWarning)
 
         serverCard.addView(label(tr("Nama hos jauh", "Remote host name")))
-        host = autoComplete(tr("contoh: 192.168.1.10", "e.g. 192.168.1.10"), "", history("gf_hosts"))
+        host = autoComplete(tr("contoh: server.example.com", "e.g. server.example.com"), "", history("gf_hosts"))
         serverCard.addView(host, fieldParams())
         useCurrentHost = CheckBox(this).apply {
             text = tr("Guna hos semasa", "Use current host") + if (currentHost.isNotEmpty()) " ($currentHost)" else ""
@@ -131,7 +131,7 @@ class GetFileActivity : BaseActivity() {
         form.addView(caption(tr("FAIL", "FILE")))
         val fileCard = card()
         fileCard.addView(label(tr("Fail sumber untuk diambil", "Source file to get")))
-        source = autoComplete(tr("contoh: /reports/SA.", "e.g. /reports/SA."), "", history("gf_sources"))
+        source = autoComplete(tr("contoh: /path/laporan.txt", "e.g. /path/report.txt"), "", history("gf_sources"))
         fileCard.addView(source, fieldParams())
 
         fileCard.addView(label(tr("Simpan sebagai", "Save as")))
