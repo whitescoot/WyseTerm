@@ -405,6 +405,7 @@ private fun crLfStream() {
 
 /** A one-session FTP server in a thread. It announces a bogus PASV address to prove the client ignores it. */
 private class FakeFtp(private val files: Map<String, ByteArray>, private val password: String) {
+    val stored: MutableMap<String, ByteArray> = java.util.concurrent.ConcurrentHashMap()
     val server = ServerSocket(0)
     val commands: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
 
@@ -461,6 +462,13 @@ private class FakeFtp(private val files: Map<String, ByteArray>, private val pas
                             pasv.close()
                             say("226 Transfer complete")
                         }
+                    }
+                    "STOR" -> {
+                        say("150 Ok to send data")
+                        val bytes = pasv!!.accept().use { d -> d.getInputStream().readBytes() }
+                        pasv.close()
+                        stored[arg] = bytes
+                        say("226 Transfer complete")
                     }
                     "QUIT" -> {
                         say("221 Bye")
@@ -541,6 +549,39 @@ private fun ftpClient() {
     c6.login("", "")
     check("ftp anonymous login", ftp6.commands.first() == "USER anonymous")
     c6.close()
+
+    // Upload: binary is identical, ASCII turns LF into CR LF.
+    val up = FakeFtp(files, "secret").start()
+    val cu = FtpClient("127.0.0.1", up.server.localPort, 5000)
+    cu.connect()
+    cu.login("u", "secret")
+    cu.setBinary(true)
+    var lastUp = 0L
+    cu.store("/in/data.bin", java.io.ByteArrayInputStream(big), false) { lastUp = it }
+    check("ftp upload binary identical", up.stored["/in/data.bin"]?.contentEquals(big) == true)
+    check("ftp upload progress reaches size", lastUp == big.size.toLong(), "got $lastUp")
+    check("ftp upload sent STOR", up.commands.contains("STOR /in/data.bin"))
+    cu.close()
+    val up2 = FakeFtp(files, "secret").start()
+    val cu2 = FtpClient("127.0.0.1", up2.server.localPort, 5000)
+    cu2.connect()
+    cu2.login("u", "secret")
+    cu2.setBinary(false)
+    cu2.store("/in/t.txt", java.io.ByteArrayInputStream("a\nb\r\nc\n".toByteArray()), true) {}
+    eq("ftp upload ascii CRLF", String(up2.stored["/in/t.txt"]!!), "a\r\nb\r\nc\r\n")
+    cu2.close()
+    val up3 = FakeFtp(files, "secret").start()
+    val cu3 = FtpClient("127.0.0.1", up3.server.localPort, 5000)
+    cu3.connect()
+    cu3.login("u", "secret")
+    val badPath = runCatching { cu3.store("/x\nDELE /y", java.io.ByteArrayInputStream(ByteArray(1)), false) {} }.exceptionOrNull()
+    check("ftp upload newline in path rejected", badPath is IllegalArgumentException, "got $badPath")
+    cu3.close()
+
+    // StripCrOutputStream: CR LF -> LF, lone CR kept, trailing CR kept.
+    val sc = java.io.ByteArrayOutputStream()
+    StripCrOutputStream(sc).use { it.write("a\r\nb\rc\r\n\r".toByteArray()) }
+    eq("strip CR", String(sc.toByteArray()), "a\nb\rc\n\r")
 }
 
 private fun keys() {

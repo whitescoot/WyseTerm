@@ -187,7 +187,8 @@ class TerminalActivity : BaseActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         bar.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(pill("Get File") { startActivity(Intent(this, GetFileActivity::class.java)) }, pillParams())
+        bar.addView(pill("\u2193 Get") { startActivity(Intent(this, GetFileActivity::class.java)) }, pillParams())
+        bar.addView(pill("\u2191 Send") { startActivity(Intent(this, SendFileActivity::class.java)) }, pillParams())
         bar.addView(pill(tr("Kekunci", "Keyboard")) { term.requestFocus(); term.showKeyboard() }, pillParams())
         bar.addView(
             tv("\u22EE", 22f, pal.text).apply {

@@ -3,7 +3,9 @@ package com.wyseterm.core
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.Closeable
+import java.io.BufferedOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
 import java.io.OutputStreamWriter
@@ -94,6 +96,44 @@ class FtpClient(
                 out.close()
             }
             ds.close()
+            val done = readReply()
+            if (done.code != 226 && done.code != 250) throw FtpException(clean(done), done.code)
+        } catch (e: IOException) {
+            if (cancelled) throw TransferCancelledException()
+            throw e
+        } finally {
+            try {
+                ds.close()
+            } catch (_: IOException) {
+            }
+            data = null
+        }
+    }
+
+    /**
+     * Uploads [input] to [path], replacing any existing file. In [ascii] mode every LF is sent as
+     * CR LF (the FTP text format) and the server turns it into its own line ending; the TYPE must be
+     * set to match with [setBinary] first. [onProgress] receives the bytes read from [input] so far.
+     */
+    fun store(path: String, input: InputStream, ascii: Boolean, onProgress: (Long) -> Unit) {
+        val ds = openPassive()
+        try {
+            val start = command("STOR $path")
+            if (start.code != 150 && start.code != 125) throw FtpException(clean(start), start.code)
+            ds.soTimeout = timeoutMs
+            val raw = BufferedOutputStream(ds.getOutputStream(), 64 * 1024)
+            val out: OutputStream = if (ascii) CrLfOutputStream(raw) else raw
+            val buf = ByteArray(32 * 1024)
+            var total = 0L
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                total += n
+                onProgress(total)
+            }
+            out.flush()
+            ds.close() // closing the data connection tells the server the file is complete
             val done = readReply()
             if (done.code != 226 && done.code != 250) throw FtpException(clean(done), done.code)
         } catch (e: IOException) {

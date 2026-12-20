@@ -51,6 +51,16 @@ Tekan **Get File** pada bar atas skrin terminal. Isi:
 
 Selepas siap, butang **Buka** membuka fail dengan aplikasi lain. Pemindahan boleh dibatalkan, dan fail yang separuh siap dipadam. FTP guna mod pasif dan sentiasa menyambung semula ke hos yang sama (bukan alamat yang diumumkan oleh server), jadi ia berfungsi di belakang NAT.
 
+## Send File (hantar fail dari Android ke server)
+
+Tekan **↑ Send** pada bar atas skrin terminal. Pelayan, port, nama pengguna dan sejarah hos dikongsi dengan Get File. Isi:
+
+- **Pilih fail** daripada peranti (pemilih fail Android, tiada kebenaran storan diperlukan).
+- **Simpan di server:** laluan fail penuh (`/tmp/data.txt`) atau folder yang berakhir dengan `/` (`/home/afiq/`, nama fail asal digunakan). Kosong bermaksud folder log masuk. Pada SFTP, laluan yang ialah folder juga dikenali sendiri.
+- **ASCII atau Binary.** ASCII menukar hujung baris Windows (CR LF) kepada gaya Unix (LF) untuk fail teks; guna Binary untuk fail lain.
+- **Timpa.** Secara lalai fail yang sudah wujud di server **tidak** diganti; tandakan *Timpa* untuk menggantikannya.
+- Nama fail dibersihkan untuk server Unix (ruang menjadi `_`, aksara pelik dibuang). Kata laluan tidak disimpan. Jika dibatalkan atau terputus di tengah jalan, fail yang separuh siap mungkin tertinggal di server.
+
 ## Apa yang disokong
 
 Kod dari hos (disusun semula daripada entri terminfo `wy50` / `wy60`):
