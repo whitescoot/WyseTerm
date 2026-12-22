@@ -29,6 +29,14 @@ class TerminalView(context: Context) : View(context) {
     private val ERASE = byteArrayOf(0x08, 0x18)
     var foreground: Int = 0xFFE6E6E6.toInt()
 
+    /** Screen background (View.background is something else, hence the name). */
+    var screenBg: Int = Color.BLACK
+        set(value) {
+            field = value
+            setBackgroundColor(value)
+            invalidate()
+        }
+
     /** One-shot modifiers armed from the on-screen key bar. */
     var ctrlArmed = false
     var shiftArmed = false
@@ -91,8 +99,8 @@ class TerminalView(context: Context) : View(context) {
 
         val flashing = SystemClock.uptimeMillis() < flashUntil
         val invert = snap.reverseScreen xor flashing
-        val bg = if (invert) foreground else Color.BLACK
-        val fg = if (invert) Color.BLACK else foreground
+        val bg = if (invert) foreground else screenBg
+        val fg = if (invert) screenBg else foreground
         canvas.drawColor(bg)
 
         val underlineH = maxOf(1f, cellH / 14f)

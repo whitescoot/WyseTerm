@@ -16,7 +16,7 @@ Keperluan: Android 8.0 (API 26) ke atas. Gradle wrapper tidak disertakan; Androi
 
 **Tetapan aplikasi** (ikon ⚙ di senarai profil): bahasa (Bahasa Melayu, English atau ikut sistem) dan tema (terang, gelap atau ikut sistem). Perubahan berkuat kuasa serta-merta.
 
-Skrin pertama ialah **senarai profil**. Tekan **+** untuk menambah profil (nama, hos, port, protokol, emulasi, saiz, warna, Backspace) dan **Simpan**. Ketik profil untuk membuka sesi; ketik **⋮** (atau tekan lama) untuk Edit, Duplikat atau Padam.
+Skrin pertama ialah **senarai profil**. Tekan **+** untuk menambah profil (nama, hos, port, protokol, emulasi, saiz, warna teks dan latar, Backspace) dan **Simpan**. Ketik profil untuk membuka sesi; ketik **⋮** (atau tekan lama) untuk Edit, Duplikat atau Padam.
 
 - **Tab:** setiap sambungan dibuka sebagai tab di skrin terminal. Profil yang sama boleh dibuka berkali-kali. Butang **+** di sebelah tab membuka senarai profil untuk tab baharu. Setiap tab ada titik status (hijau = bersambung, kuning = menyambung, merah = terputus), label **TELNET** atau **SSH**, dan **✕** untuk menutupnya. Bila sambungan terputus atau tamat masa, bar merah muncul dengan butang **Sambung semula** (SSH bertanya kata laluan semula; ia tidak disimpan). Butang Back hanya keluar ke senarai dan sesi terus berjalan (selagi Android tidak mematikan aplikasi).
 - **Kata laluan** tidak disimpan. SSH akan bertanya setiap kali menyambung; untuk telnet, server biasanya minta login sendiri di skrin.
@@ -50,6 +50,10 @@ Tekan **Get File** pada bar atas skrin terminal. Isi:
 - **ASCII atau Binary.** Gunakan ASCII untuk laporan teks (hujung baris disimpan sebagai CR LF, sama seperti pemindahan FTP ASCII) dan Binary untuk fail lain. Pada mod ASCII, nama tanpa sambungan diberi `.txt` supaya mudah dibuka.
 
 Selepas siap, butang **Buka** membuka fail dengan aplikasi lain. Pemindahan boleh dibatalkan, dan fail yang separuh siap dipadam. FTP guna mod pasif dan sentiasa menyambung semula ke hos yang sama (bukan alamat yang diumumkan oleh server), jadi ia berfungsi di belakang NAT.
+
+### Warna setiap profil
+
+Dalam profil, pilih **Warna teks** dan **Warna latar** daripada 20 warna bernama (setiap satu ditunjukkan dengan bulatan warna dan namanya, serta pratonton teks). Aplikasi memberi amaran jika teks dan latar terlalu serupa. Warna itu digunakan pada skrin terminal, dan ditunjukkan juga pada kotak **Aa** di setiap tab dan pada avatar profil, supaya mudah membezakan sesi yang sedang disambungkan.
 
 ## Send File (hantar fail dari Android ke server)
 

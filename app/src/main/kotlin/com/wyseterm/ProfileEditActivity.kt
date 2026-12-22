@@ -24,7 +24,13 @@ class ProfileEditActivity : BaseActivity() {
     private lateinit var emulation: Spinner
     private lateinit var termName: EditText
     private lateinit var size: Spinner
-    private lateinit var colour: Spinner
+    private var fgColor = 0xFF33FF66.toInt()
+    private var bgColor = 0xFF000000.toInt()
+    private lateinit var fgName: android.widget.TextView
+    private lateinit var bgName: android.widget.TextView
+    private lateinit var fgSwatch: android.widget.FrameLayout
+    private lateinit var bgSwatch: android.widget.FrameLayout
+    private lateinit var colourPreview: android.widget.TextView
     private lateinit var legacy: CheckBox
     private lateinit var backspaceMode: Spinner
     private lateinit var printMode: Spinner
@@ -100,9 +106,29 @@ class ProfileEditActivity : BaseActivity() {
         term.addView(label(tr("Saiz skrin", "Screen size")))
         size = spinner(SCREEN_SIZES.map { "${it.first} x ${it.second}" }, p?.size ?: 0)
         term.addView(boxed(size), fieldParams())
-        term.addView(label(tr("Warna teks", "Text colour")))
-        colour = spinner(colourNames(), p?.colour ?: 1)
-        term.addView(boxed(colour), fieldParams())
+        fgColor = p?.fgColor ?: fgColor
+        bgColor = p?.bgColor ?: bgColor
+        term.addView(label(tr("Warna teks (depan)", "Text colour (foreground)")))
+        term.addView(colorRow(true), fieldParams())
+        term.addView(label(tr("Warna latar (belakang)", "Background colour")))
+        term.addView(colorRow(false), fieldParams())
+        colourPreview = tv("", 14f, fgColor, bold = true).apply {
+            gravity = android.view.Gravity.CENTER
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+            setPadding(dp(8), dp(16), dp(8), dp(16))
+        }
+        term.addView(colourPreview, fieldParams().apply { topMargin = dp(10) })
+        term.addView(
+            tv(
+                tr(
+                    "Warna ini juga ditunjukkan pada tab dan senarai profil, supaya mudah dibezakan.",
+                    "These colours also appear on the tab and in the profile list, so you can tell them apart.",
+                ),
+                12f,
+                pal.muted,
+            ).apply { setPadding(dp(2), dp(6), 0, 0) },
+        )
+        refreshColours()
         term.addView(label(tr("Kekunci Backspace", "Backspace key")))
         backspaceMode = spinner(
             listOf(
@@ -159,6 +185,58 @@ class ProfileEditActivity : BaseActivity() {
         setContentView(root)
     }
 
+    /** A tappable field showing a colour swatch and the colour's name; opens the picker. */
+    private fun colorRow(isText: Boolean): View {
+        val swatch = android.widget.FrameLayout(this)
+        val nameView = tv("", 15f, pal.text)
+        if (isText) {
+            fgSwatch = swatch
+            fgName = nameView
+        } else {
+            bgSwatch = swatch
+            bgName = nameView
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            background = withRipple(shape(pal.field, 12, pal.outline), 12)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            addView(swatch, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(12) })
+            addView(nameView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(tv("\u25BE", 14f, pal.muted))
+            setOnClickListener {
+                pickColor(
+                    if (isText) tr("Warna teks", "Text colour") else tr("Warna latar", "Background colour"),
+                    if (isText) fgColor else bgColor,
+                    if (isText) bgColor else fgColor,
+                    isText,
+                ) { picked ->
+                    if (isText) fgColor = picked else bgColor = picked
+                    refreshColours()
+                }
+            }
+        }
+    }
+
+    private fun refreshColours() {
+        fun dot(box: android.widget.FrameLayout, color: Int) {
+            box.removeAllViews()
+            box.addView(swatch(color, 30))
+        }
+        dot(fgSwatch, fgColor)
+        dot(bgSwatch, bgColor)
+        fgName.text = colorName(fgColor)
+        bgName.text = colorName(bgColor)
+        colourPreview.setTextColor(fgColor)
+        colourPreview.text = tr("Contoh teks 4GL  ABC 123", "Sample 4GL text  ABC 123") +
+            if (contrastRatio(fgColor, bgColor) < 3.0) "\n" + tr("(sukar dibaca)", "(hard to read)") else ""
+        colourPreview.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(bgColor)
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), pal.outline)
+        }
+    }
+
     private fun label(text: String) = tv(text, 13f, pal.muted).apply { setPadding(dp(2), dp(12), 0, dp(6)) }
 
     private fun applyProtocol(useSsh: Boolean, adjustPort: Boolean) {
@@ -193,7 +271,9 @@ class ProfileEditActivity : BaseActivity() {
             emulation = emu,
             term = termName.text.toString().trim().ifEmpty { defaultTermFor(emu) },
             size = size.selectedItemPosition,
-            colour = colour.selectedItemPosition,
+            colour = editing?.colour ?: 1,
+            fgColor = fgColor,
+            bgColor = bgColor,
             legacy = legacy.isChecked,
             backspaceMode = backspaceMode.selectedItemPosition,
             printMode = printMode.selectedItemPosition,

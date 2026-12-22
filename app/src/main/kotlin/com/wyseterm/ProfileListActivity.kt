@@ -89,9 +89,10 @@ class ProfileListActivity : BaseActivity() {
         setContentView(frame)
     }
 
-    private fun oval(color: Int) = android.graphics.drawable.GradientDrawable().apply {
+    private fun oval(color: Int, stroke: Int = 0) = android.graphics.drawable.GradientDrawable().apply {
         shape = android.graphics.drawable.GradientDrawable.OVAL
         setColor(color)
+        if (stroke != 0) setStroke(dp(1), stroke)
     }
 
     override fun onResume() {
@@ -150,9 +151,10 @@ class ProfileListActivity : BaseActivity() {
         }
         val initial = p.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
         card.addView(
-            tv(initial, 18f, pal.onPrimaryContainer, bold = true).apply {
+            tv(initial, 18f, p.fgColor, bold = true).apply {
                 gravity = Gravity.CENTER
-                background = oval(pal.primaryContainer)
+                // The avatar wears the profile's own screen colours.
+                background = oval(p.bgColor, pal.outline)
             },
             LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(14) },
         )

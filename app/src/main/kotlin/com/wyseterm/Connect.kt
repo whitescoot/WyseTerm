@@ -36,6 +36,8 @@ fun createSession(context: Context, p: Profile, password: String): Pair<Connecti
         backspaceMode = p.backspaceMode,
         legacySsh = p.legacy,
         printMode = p.printMode,
+        fgColor = p.fgColor,
+        bgColor = p.bgColor,
     )
     return settings to TerminalSession(transport, WyseEmulator(cols, rows, mode))
 }

@@ -19,6 +19,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import java.util.Locale
@@ -137,6 +138,99 @@ abstract class BaseActivity : Activity() {
         } else {
             0
         }
+    }
+
+
+    // ------------------------------------------------------------------ colour picker
+
+    /** A rounded swatch of [color]; used by the colour picker and its preview. */
+    fun swatch(color: Int, sizeDp: Int, selected: Boolean = false): View = View(this).apply {
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+            setStroke(dp(if (selected) 3 else 1), if (selected) pal.primary else pal.muted)
+        }
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+    }
+
+    /**
+     * Opens a dialog with the named colours as a grid of swatches. Tapping one shows its name and a
+     * preview; OK keeps it. [otherColor] is the colour of the other half of the pair (text vs background),
+     * used for the preview and to warn when the two are hard to tell apart.
+     */
+    fun pickColor(title: String, current: Int, otherColor: Int, isText: Boolean, onPicked: (Int) -> Unit) {
+        var chosen = current
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        val preview = tv("", 15f, Color.WHITE, bold = true).apply {
+            gravity = Gravity.CENTER
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            setPadding(dp(8), dp(14), dp(8), dp(14))
+        }
+        val nameLine = tv("", 16f, pal.text, bold = true).apply { setPadding(0, dp(10), 0, 0) }
+        val warn = tv("", 12f, 0xFFB26A00.toInt()).apply { setPadding(0, dp(4), 0, dp(8)) }
+        body.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        body.addView(nameLine)
+        body.addView(warn)
+
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val cells = ArrayList<Pair<NamedColor, LinearLayout>>()
+
+        fun refresh() {
+            val fg = if (isText) chosen else otherColor
+            val bg = if (isText) otherColor else chosen
+            preview.setTextColor(fg)
+            preview.text = tr("Contoh teks 4GL  ABC 123", "Sample 4GL text  ABC 123")
+            preview.background = GradientDrawable().apply {
+                setColor(bg)
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), pal.outline)
+            }
+            nameLine.text = colorName(chosen)
+            warn.text = if (contrastRatio(fg, bg) < 3.0) {
+                tr("Teks dan latar terlalu serupa, sukar dibaca.", "Text and background are too similar; hard to read.")
+            } else {
+                ""
+            }
+            for ((c, cell) in cells) {
+                cell.removeViewAt(0)
+                cell.addView(swatch(c.value, 36, c.value == chosen), 0)
+            }
+        }
+
+        val perRow = 4
+        NAMED_COLORS.chunked(perRow).forEach { rowColors ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (c in rowColors) {
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(2), dp(6), dp(2), dp(6))
+                    background = withRipple(shape(Color.TRANSPARENT, 10), 10)
+                    setOnClickListener {
+                        chosen = c.value
+                        refresh()
+                    }
+                }
+                cell.addView(swatch(c.value, 36))
+                cell.addView(tv(c.name, 11f, pal.muted).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                cells.add(c to cell)
+                row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            repeat(perRow - rowColors.size) { row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
+            grid.addView(row)
+        }
+        body.addView(grid)
+        refresh()
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(ScrollView(this).apply { addView(body) })
+            .setPositiveButton("OK") { _, _ -> onPicked(chosen) }
+            .setNegativeButton(tr("Batal", "Cancel"), null)
+            .show()
     }
 
     // ------------------------------------------------------------------ building blocks

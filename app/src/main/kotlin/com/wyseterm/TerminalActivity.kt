@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -106,7 +107,8 @@ class TerminalActivity : BaseActivity() {
         val tab = SessionManager.currentTab() ?: return
         term.emulator = tab.session.emulator
         term.backspaceMode = tab.backspaceMode
-        term.foreground = COLOR_VALUES[tab.settings.colorScheme.coerceIn(0, COLOR_VALUES.lastIndex)]
+        term.foreground = tab.settings.fgColor
+        term.screenBg = tab.settings.bgColor
         rebuildTabs()
         updateStatus()
         term.postInvalidateOnAnimation()
@@ -142,6 +144,19 @@ class TerminalActivity : BaseActivity() {
                 setPadding(dp(12), 0, 0, 0)
                 setOnClickListener { selectTab(i) }
             }
+            // Colour chip: shows the profile's own text and background colours, to tell tabs apart.
+            pill.addView(
+                tv("Aa", 10f, tab.settings.fgColor, bold = true).apply {
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                    background = GradientDrawable().apply {
+                        setColor(tab.settings.bgColor)
+                        cornerRadius = dp(5).toFloat()
+                        setStroke(dp(1), if (active) pal.onPrimary else pal.muted)
+                    }
+                },
+                LinearLayout.LayoutParams(dp(26), dp(18)).apply { rightMargin = dp(6) },
+            )
             pill.addView(TextView(this).apply {
                 this.text = text
                 textSize = 13f

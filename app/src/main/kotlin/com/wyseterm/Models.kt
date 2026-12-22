@@ -16,6 +16,8 @@ data class ConnectionSettings(
     val backspaceMode: Int, // 0 = auto, 1 = BS then ^X, 2 = BS only, 3 = DEL
     val legacySsh: Boolean,
     val printMode: Int = 0, // 0 = ask, 1 = Android print dialog, 2 = save PDF directly
+    val fgColor: Int = 0xFF33FF66.toInt(),
+    val bgColor: Int = 0xFF000000.toInt(),
 )
 
 val SCREEN_SIZES = listOf(80 to 24, 132 to 24, 80 to 25, 132 to 25)
@@ -48,6 +50,8 @@ data class Profile(
     val legacy: Boolean,
     val backspaceMode: Int,
     val printMode: Int = 0,
+    val fgColor: Int = 0xFF33FF66.toInt(), // text colour of the terminal screen
+    val bgColor: Int = 0xFF000000.toInt(), // background colour of the terminal screen
 )
 
 fun printModeNames(): List<String> = listOf(
@@ -108,6 +112,7 @@ class ProfileStore(context: Context) {
                     colour = prefs.getInt("colour", 1),
                     legacy = prefs.getBoolean("legacy", false),
                     backspaceMode = prefs.getInt("bsmode2", 0),
+                    fgColor = COLOR_VALUES[prefs.getInt("colour", 1).coerceIn(0, COLOR_VALUES.lastIndex)],
                 ),
             )
         }
@@ -119,6 +124,7 @@ class ProfileStore(context: Context) {
         .put("id", p.id).put("name", p.name).put("host", p.host).put("port", p.port)
         .put("ssh", p.ssh).put("user", p.user).put("emulation", p.emulation).put("term", p.term)
         .put("size", p.size).put("colour", p.colour).put("legacy", p.legacy).put("bs", p.backspaceMode).put("print", p.printMode)
+        .put("fg", p.fgColor).put("bg", p.bgColor)
 
     private fun fromJson(o: JSONObject) = Profile(
         id = o.getString("id"),
@@ -134,6 +140,9 @@ class ProfileStore(context: Context) {
         legacy = o.optBoolean("legacy", false),
         backspaceMode = o.optInt("bs", 0),
         printMode = o.optInt("print", 0),
+        // Profiles saved before colours could be chosen only had a text-colour index.
+        fgColor = o.optInt("fg", COLOR_VALUES[o.optInt("colour", 1).coerceIn(0, COLOR_VALUES.lastIndex)]),
+        bgColor = o.optInt("bg", 0xFF000000.toInt()),
     )
 
     private companion object {
@@ -268,3 +277,49 @@ fun colourNames(): List<String> = listOf(tr("Putih", "White"), tr("Hijau", "Gree
 val COLOR_VALUES = intArrayOf(0xFFE6E6E6.toInt(), 0xFF33FF66.toInt(), 0xFFFFB000.toInt())
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+/** A named colour offered in the colour picker. */
+class NamedColor(val value: Int, val ms: String, val en: String) {
+    val name: String get() = tr(ms, en)
+}
+
+/** The colours a profile can use for its terminal text and background. */
+val NAMED_COLORS = listOf(
+    NamedColor(0xFF000000.toInt(), "Hitam", "Black"),
+    NamedColor(0xFF2B2B2B.toInt(), "Kelabu gelap", "Dark grey"),
+    NamedColor(0xFF808080.toInt(), "Kelabu", "Grey"),
+    NamedColor(0xFFE6E6E6.toInt(), "Putih", "White"),
+    NamedColor(0xFF33FF66.toInt(), "Hijau", "Green"),
+    NamedColor(0xFF0B3D1E.toInt(), "Hijau gelap", "Dark green"),
+    NamedColor(0xFFFFB000.toInt(), "Ambar", "Amber"),
+    NamedColor(0xFFFFE24D.toInt(), "Kuning", "Yellow"),
+    NamedColor(0xFFFF8A3D.toInt(), "Oren", "Orange"),
+    NamedColor(0xFFFF5C5C.toInt(), "Merah", "Red"),
+    NamedColor(0xFF4A0F14.toInt(), "Merah gelap", "Dark red"),
+    NamedColor(0xFFFF7AC6.toInt(), "Merah jambu", "Pink"),
+    NamedColor(0xFFB388FF.toInt(), "Ungu", "Purple"),
+    NamedColor(0xFF2A1A4A.toInt(), "Ungu gelap", "Dark purple"),
+    NamedColor(0xFF5C9DFF.toInt(), "Biru", "Blue"),
+    NamedColor(0xFF0B1F4A.toInt(), "Biru laut", "Navy"),
+    NamedColor(0xFF3DE0E8.toInt(), "Sian", "Cyan"),
+    NamedColor(0xFF0F4C4C.toInt(), "Teal gelap", "Dark teal"),
+    NamedColor(0xFF5A3A1E.toInt(), "Coklat", "Brown"),
+    NamedColor(0xFFFFF3D6.toInt(), "Krim", "Cream"),
+)
+
+fun colorName(value: Int): String =
+    NAMED_COLORS.firstOrNull { it.value == value }?.name ?: String.format("#%06X", value and 0xFFFFFF)
+
+/** WCAG contrast ratio between two colours: 1 = identical, 21 = black on white. */
+fun contrastRatio(a: Int, b: Int): Double {
+    fun lum(c: Int): Double {
+        fun ch(v: Int): Double {
+            val x = v / 255.0
+            return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * ch((c shr 16) and 0xFF) + 0.7152 * ch((c shr 8) and 0xFF) + 0.0722 * ch(c and 0xFF)
+    }
+    val la = lum(a)
+    val lb = lum(b)
+    return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+}
