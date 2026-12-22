@@ -1,124 +1,130 @@
 # WyseTerm
 
-Emulator terminal Wyse 50 / Wyse 60 untuk Android (Kotlin). Sambung ke server melalui **telnet** atau **SSH**.
+**English** · [Bahasa Melayu](README.ms.md)
 
-Tiada pustaka natif (.so), jadi ia berjalan sebagai aplikasi 64-bit pada tab Android moden.
+A Wyse 50 / Wyse 60 terminal emulator for Android (Kotlin). Connects to servers over **Telnet** or **SSH**.
 
-## Bina
+There are no native libraries (.so), so it runs as a 64-bit app on modern Android tablets and phones.
 
-1. Pasang Android Studio (versi terkini).
-2. File > Open, pilih folder `WyseTerm`, tunggu Gradle sync.
-3. Sambung tab (USB debugging) lalu tekan Run, atau Build > Build APK(s).
+## Build
 
-Keperluan: Android 8.0 (API 26) ke atas. Gradle wrapper tidak disertakan; Android Studio akan memuat turun Gradle yang sesuai.
+The easiest way: every push to GitHub is built by GitHub Actions. Open the **Actions** tab, pick the latest build and download the `WyseTerm-debug-apk` artifact (unzip it, then install `app-debug.apk`).
 
-## Guna
+To build it yourself:
 
-**Tetapan aplikasi** (ikon ⚙ di senarai profil): bahasa (Bahasa Melayu, English atau ikut sistem) dan tema (terang, gelap atau ikut sistem). Perubahan berkuat kuasa serta-merta.
+1. Install the latest Android Studio.
+2. File > Open, choose the `WyseTerm` folder and wait for the Gradle sync.
+3. Connect a device (USB debugging) and press Run, or use Build > Build APK(s).
 
-Skrin pertama ialah **senarai profil**. Tekan **+** untuk menambah profil (nama, hos, port, protokol, emulasi, saiz, warna teks dan latar, Backspace) dan **Simpan**. Ketik profil untuk membuka sesi; ketik **⋮** (atau tekan lama) untuk Edit, Duplikat atau Padam.
+Requirements: Android 8.0 (API 26) or newer. The Gradle wrapper is not included; Android Studio downloads a suitable Gradle itself.
 
-- **Tab:** setiap sambungan dibuka sebagai tab di skrin terminal. Profil yang sama boleh dibuka berkali-kali. Butang **+** di sebelah tab membuka senarai profil untuk tab baharu. Setiap tab ada titik status (hijau = bersambung, kuning = menyambung, merah = terputus), label **TELNET** atau **SSH**, dan **✕** untuk menutupnya. Bila sambungan terputus atau tamat masa, bar merah muncul dengan butang **Sambung semula** (SSH bertanya kata laluan semula; ia tidak disimpan). Butang Back hanya keluar ke senarai dan sesi terus berjalan (selagi Android tidak mematikan aplikasi).
-- **Kata laluan** tidak disimpan. SSH akan bertanya setiap kali menyambung; untuk telnet, server biasanya minta login sendiri di skrin.
-- Tetapan tunggal versi lama ditukar menjadi satu profil secara automatik.
+## Using it
 
-- **Emulasi:** Wyse 60 atau Wyse 50 (atribut `ESC G` disimpan pada setiap aksara, tidak memakan sel; atribut protect Wyse 50 turut dipaparkan), atau **Wyse 50 (cookie)** untuk hos yang benar-benar guna magic cookie (terminfo `wy50-mc`, atribut memakan satu sel).
-- **Nama terminal:** nilai TERM untuk SSH, atau jenis terminal yang dilaporkan melalui telnet. Tukar kepada `wy60` / `wy50` kalau server anda guna nama terminfo itu.
-- **SSH lama:** tandakan jika server lama gagal berunding algoritma (SCO, AIX dan sebagainya).
-- **Kekunci Backspace:** "Automatik" (lalai) hantar `^H` lalu `^X` selagi skrin borang 4GL aktif (hos alamatkan kursor dengan `ESC =`), dan `^H` sahaja di shell. Penanda `ESC & o` pada prompt atau arahan padam skrin menamatkan mod borang. Menu **⋮** di bar atas boleh menukar mod Backspace antara Auto, 4GL dan Shell. Pilihan tetap lain: `^H ^X` sentiasa, `^H` sahaja, atau DEL.
+**App settings** (the ⚙ icon on the profile list): language (Bahasa Melayu, English or follow the system) and theme (light, dark or follow the system). Changes apply immediately.
 
-Bar kekunci di bawah skrin ada Esc, Tab, Ctrl dan Shift (sekali tekan untuk aksara/kekunci seterusnya), anak panah, Home, PgUp/PgDn, Ins/Del, InsLn/DelLn, ClrLn/ClrScr dan F1 hingga F16. Tekan **Shift** dahulu untuk menghantar Shift+Fn. Papan kekunci fizikal juga disokong (F1 hingga F12, Ctrl+huruf, anak panah dan sebagainya).
+The first screen is the **profile list**. Tap **+** to add a profile (name, host, port, protocol, emulation, screen size, text and background colours, Backspace) and **Save**. Tap a profile to open a session; tap **⋮** (or long-press) for Edit, Duplicate or Delete.
 
-## Cetak (printer hos / "llp")
+- **Tabs:** every connection opens as a tab on the terminal screen. The same profile can be opened several times. The **+** next to the tabs opens the profile list for a new tab. Each tab has a status dot (green = connected, amber = connecting, red = disconnected), a **TELNET** or **SSH** label, and a **✕** to close it. When a connection drops or times out, a red bar appears with a **Reconnect** button (SSH asks for the password again; it is never stored). The Back button only returns to the list and the session keeps running (as long as Android does not kill the app).
+- **Passwords** are not stored. SSH asks every time you connect; with Telnet the server normally asks for the login on screen.
+- The single settings form of older versions is converted into one profile automatically.
 
-Bila hos menghantar cetakan melalui port printer terminal (`ESC d #` ... `^T`, seperti destinasi `llp` dalam TinyTERM), WyseTerm menangkap teks itu dan tidak memaparkannya di skrin. Teks dijadikan PDF A4 (muka surat 66 baris, fon monospace dimuatkan ikut lebar laporan, 132 lajur muat dalam satu muka) dan dilayan mengikut tetapan profil **Bila server hantar cetakan**:
+- **Emulation:** Wyse 60 or Wyse 50 (the `ESC G` attribute is stored per character and takes no cell; the Wyse 50 protect attribute is displayed too), or **Wyse 50 (cookie)** for hosts that really use magic cookies (terminfo `wy50-mc`, where an attribute takes one cell).
+- **Terminal name:** the TERM value for SSH, or the terminal type reported over Telnet. Change it to `wy60` / `wy50` if your server uses that terminfo name.
+- **Legacy SSH:** tick this if an old server fails to negotiate algorithms (SCO, AIX and so on).
+- **Backspace key:** "Automatic" (the default) sends `^H` then `^X` while a 4GL form is on screen (the host addresses the cursor with `ESC =`), and plain `^H` at the shell. The `ESC & o` marker at a prompt, or a clear-screen command, ends form mode. The **⋮** menu in the top bar switches Backspace between Auto, 4GL and Shell. Other fixed choices: always `^H ^X`, `^H` only, or DEL.
 
-- **Tanya setiap kali:** dialog dengan Cetak, Simpan PDF atau Buang.
-- **Dialog cetak Android:** terus buka sistem cetak Android. Di sana anda pilih printer yang dipasang, atau **Simpan sebagai PDF**.
-- **Simpan PDF terus:** simpan ke `Download/WyseTerm` tanpa soalan.
+The key bar below the screen has Esc, Tab, Ctrl and Shift (tap once for the next character or key), arrows, Home, PgUp/PgDn, Ins/Del, InsLn/DelLn, ClrLn/ClrScr and F1 to F16. Tap **Shift** first to send Shift+Fn. A physical keyboard works too (F1 to F12, Ctrl+letter, arrows and so on).
 
-Printer rangkaian perlu dipasang dalam Android (Tetapan > Sambungan > Cetak) atau melalui pemalam perkhidmatan cetak pengeluar printer anda.
+## Profile colours
 
-## Get File (ambil laporan dari server)
+In a profile, pick a **Text colour** and a **Background colour** from 20 named colours (each shown as a colour dot with its name, plus a text preview). The app warns when the text and background are too similar. The colours are used on the terminal screen and also shown on the **Aa** chip of every tab and on the profile avatar, so you can tell connected sessions apart at a glance.
 
-Tekan **Get File** pada bar atas skrin terminal. Isi:
+## Scrollback
 
-- **Protokol:** FTP atau SFTP (melalui SSH). SFTP disyorkan kerana disulitkan; FTP menghantar kata laluan sebagai teks biasa, jadi guna FTP hanya dalam rangkaian dalaman yang dipercayai.
-- **Nama hos jauh**, atau tandakan *Guna hos semasa*. Port, nama pengguna dan kata laluan diisi di bawahnya (kata laluan tidak disimpan). Untuk FTP, nama pengguna kosong bermaksud anonymous.
-- **Fail sumber**, contohnya `/path/laporan.txt`. Hos dan laluan yang pernah digunakan dicadangkan semula.
-- **Simpan sebagai** dan **Folder simpanan**. Lalai ialah `Download/WyseTerm` pada peranti (tiada kebenaran storan diperlukan). Tekan *Pilih folder* untuk memilih folder lain.
-- **ASCII atau Binary.** Gunakan ASCII untuk laporan teks (hujung baris disimpan sebagai CR LF, sama seperti pemindahan FTP ASCII) dan Binary untuk fail lain. Pada mod ASCII, nama tanpa sambungan diberi `.txt` supaya mudah dibuka.
+Lines that scroll off the top of the screen are kept (up to 5,000 lines per session), so a long error message or a long `ls` / `ll` listing can be read again:
 
-Selepas siap, butang **Buka** membuka fail dengan aplikasi lain. Pemindahan boleh dibatalkan, dan fail yang separuh siap dipadam. FTP guna mod pasif dan sentiasa menyambung semula ke hos yang sama (bukan alamat yang diumumkan oleh server), jadi ia berfungsi di belakang NAT.
+- **Touch:** drag down on the screen to look further up (with a fling). Drag the **scroll bar** on the right edge to jump far.
+- **External keyboard:** **Ctrl + ↑ / ↓** one line, **Ctrl or Shift + PgUp / PgDn** one page, **Ctrl + Home** to the oldest line, **Ctrl + End** back to the live screen. A mouse wheel works too.
+- **On-screen key bar:** tap **Ctrl**, then **↑ / ↓ / PgUp / PgDn**.
+- While you read the history, new lines that arrive do not move the view. The **↓ Latest** button (or typing anything) takes you back to the live screen.
 
-### Warna setiap profil
+Full-screen programs such as 4GL menus do not scroll the screen; they address the cursor and clear the screen between displays. So whenever the host clears the screen, its contents are saved to the history first (followed by a dim divider line). This lets you look at earlier displays, including error messages. Blank screens and identical repeats are not saved, and partial redraws on top of a screen that is not cleared are not saved either.
 
-Dalam profil, pilih **Warna teks** dan **Warna latar** daripada 20 warna bernama (setiap satu ditunjukkan dengan bulatan warna dan namanya, serta pratonton teks). Aplikasi memberi amaran jika teks dan latar terlalu serupa. Warna itu digunakan pada skrin terminal, dan ditunjukkan juga pada kotak **Aa** di setiap tab dan pada avatar profil, supaya mudah membezakan sesi yang sedang disambungkan.
+## Printing (host printer / "llp")
 
-## Skrol ke atas (scrollback)
+When the host sends a print job through the terminal's printer port (`ESC d #` ... `^T`, like the `llp` destination in TinyTERM), WyseTerm captures the text and does not show it on screen. The text becomes an A4 PDF (66 lines per page, a monospace font fitted to the width of the report so 132 columns fit on one page) and is handled according to the profile setting **When the server sends a print job**:
 
-Baris yang tergulung keluar dari bahagian atas skrin disimpan (sehingga 5,000 baris bagi setiap sesi), supaya mesej ralat atau output `ls` / `ll` yang panjang boleh dibaca semula:
+- **Ask every time:** a dialog with Print, Save PDF or Discard.
+- **Android print dialog:** opens the Android print system directly. There you pick an installed printer, or **Save as PDF**.
+- **Save PDF directly:** saves to `Download/WyseTerm` without asking.
 
-- **Sentuh:** seret jari ke bawah pada skrin untuk melihat ke atas (ada kesan luncur). Seret **bar skrol** di tepi kanan untuk melompat jauh.
-- **Papan kekunci luar:** **Ctrl + ↑ / ↓** satu baris, **Ctrl atau Shift + PgUp / PgDn** satu halaman, **Ctrl + Home** ke baris paling lama, **Ctrl + End** kembali ke skrin semasa. Roda tetikus juga berfungsi.
-- **Bar kekunci pada skrin:** tekan **Ctrl** kemudian **↑ / ↓ / PgUp / PgDn**.
-- Semasa melihat sejarah, baris baharu yang tiba tidak menggerakkan paparan anda. Butang **↓ Ke bawah** (atau menaip apa-apa) membawa anda kembali ke skrin semasa.
+Network printers must be set up in Android (Settings > Connected devices > Printing) or through your printer maker's print service plugin.
 
-Program skrin penuh seperti menu 4GL tidak menggulung skrin; ia melukis dengan alamat kursor dan mengosongkan skrin antara paparan. Jadi setiap kali skrin dikosongkan, isinya disimpan ke sejarah (diikuti garis pemisah malap). Dengan itu paparan terdahulu, termasuk mesej ralat, boleh dilihat semula. Skrin kosong dan paparan yang sama berulang-ulang tidak disimpan. Lukisan semula separa di atas skrin yang tidak dikosongkan tidak disimpan.
+## Get File (fetch a report from the server)
 
-## Send File (hantar fail dari Android ke server)
+Tap **↓ Get** on the top bar of the terminal screen. Fill in:
 
-Tekan **↑ Send** pada bar atas skrin terminal. Pelayan, port, nama pengguna dan sejarah hos dikongsi dengan Get File. Isi:
+- **Protocol:** FTP or SFTP (over SSH). SFTP is recommended because it is encrypted; FTP sends the password as plain text, so use FTP only on a trusted internal network.
+- **Remote host name**, or tick *Use current host*. The port, username and password follow (the password is not stored). For FTP, an empty username means anonymous.
+- **Source file**, for example `/path/report.txt`. Hosts and paths you used before are suggested again.
+- **Save as** and **Save folder**. The default is `Download/WyseTerm` on the device (no storage permission needed). Tap *Choose folder* to pick another folder.
+- **ASCII or Binary.** Use ASCII for text reports (line endings are saved as CR LF, like an ASCII FTP transfer) and Binary for other files. In ASCII mode a name without an extension gets `.txt` so it is easy to open.
 
-- **Pilih fail** daripada peranti (pemilih fail Android, tiada kebenaran storan diperlukan).
-- **Simpan di server:** laluan fail penuh (`/tmp/data.txt`) atau folder yang berakhir dengan `/` (`/home/user/`, nama fail asal digunakan). Kosong bermaksud folder log masuk. Pada SFTP, laluan yang ialah folder juga dikenali sendiri.
-- **ASCII atau Binary.** ASCII menukar hujung baris Windows (CR LF) kepada gaya Unix (LF) untuk fail teks; guna Binary untuk fail lain.
-- **Timpa.** Secara lalai fail yang sudah wujud di server **tidak** diganti; tandakan *Timpa* untuk menggantikannya.
-- Nama fail dibersihkan untuk server Unix (ruang menjadi `_`, aksara pelik dibuang). Kata laluan tidak disimpan. Jika dibatalkan atau terputus di tengah jalan, fail yang separuh siap mungkin tertinggal di server.
+When it finishes, the **Open** button opens the file in another app. A transfer can be cancelled, and a half-finished file is deleted. FTP uses passive mode and always reconnects to the same host (not the address announced by the server), so it works behind NAT.
 
-## Apa yang disokong
+## Send File (upload from Android to the server)
 
-Kod dari hos (disusun semula daripada entri terminfo `wy50` / `wy60`):
+Tap **↑ Send** on the top bar of the terminal screen. The server, port, username and host history are shared with Get File. Fill in:
 
-| Kod | Fungsi |
+- **Choose file** on the device (the Android file picker, no storage permission needed).
+- **Save on the server:** a full file path (`/tmp/data.txt`) or a folder ending with `/` (`/home/user/`, the original file name is used). Empty means your login folder. With SFTP, a path that is a folder is also recognised on its own.
+- **ASCII or Binary.** ASCII converts Windows line endings (CR LF) to Unix style (LF) for text files; use Binary for anything else.
+- **Replace.** By default an existing file on the server is **not** replaced; tick *Replace* to overwrite it.
+- The file name is cleaned for Unix servers (spaces become `_`, odd characters are dropped). The password is not stored. If the transfer is cancelled or drops halfway, a half-written file may be left on the server.
+
+## What is supported
+
+Codes from the host (reconstructed from the `wy50` / `wy60` terminfo entries):
+
+| Code | Function |
 | --- | --- |
-| `ESC = r c` | Alamat kursor (baris dan lajur + 0x20) |
-| `ESC G x` | Atribut: 0 biasa, 1 kosong, 2 kelip, 4 terbalik, 8 garis bawah, `p` malap (boleh digabung) |
-| `ESC T` / `ESC t` | Padam hingga hujung baris |
-| `ESC Y` / `ESC y` | Padam hingga hujung skrin |
-| `ESC +` `*` `:` `;`, `^Z` | Kosongkan skrin dan ke atas-kiri |
-| `ESC E` / `ESC R` | Sisip / buang baris |
-| `ESC Q` / `ESC W` | Sisip / buang aksara |
-| `ESC q` / `ESC r` | Mod sisip hidup / mati |
+| `ESC = r c` | Cursor address (row and column + 0x20) |
+| `ESC G x` | Attribute: 0 normal, 1 blank, 2 blink, 4 reverse, 8 underline, `p` dim (can be combined) |
+| `ESC T` / `ESC t` | Erase to end of line |
+| `ESC Y` / `ESC y` | Erase to end of screen |
+| `ESC +` `*` `:` `;`, `^Z` | Clear the screen and go to the top left |
+| `ESC E` / `ESC R` | Insert / delete line |
+| `ESC Q` / `ESC W` | Insert / delete character |
+| `ESC q` / `ESC r` | Insert mode on / off |
 | `ESC j` | Reverse index |
-| `ESC H 0x02` / `ESC H 0x03` | Mod grafik Wyse 50 hidup / mati (kotak, garisan) |
-| `ESC c E` / `ESC c D` | Mod grafik Wyse 60 hidup / mati |
+| `ESC H 0x02` / `ESC H 0x03` | Wyse 50 graphics mode on / off (boxes, lines) |
+| `ESC c E` / `ESC c D` | Wyse 60 graphics mode on / off |
 | `ESC {` | Home (Wyse 60) |
-| `ESC a baris R lajur C` | Alamat kursor perpuluhan (skrin 132 lajur) |
-| ``ESC ` 6`` / ``ESC ` 7`` dengan `ESC )` / `ESC (` | Atribut "protect" Wyse 50 biasa: terbalik atau malap |
-| ``ESC ` :`` / ``ESC ` ;`` | Skrin 80 / 132 lajur |
-| `ESC 1` `2` `0` | Set tab / padam tab / padam semua tab; `ESC I` ialah back tab |
-| `ESC F ... CR`, `ESC z x ... CR` | Mesej hos pada bar status |
-| ``ESC ` 0`` / ``ESC ` 1`` | Kursor sembunyi / papar |
-| ``ESC ` 8`` / ``ESC ` 9`` | Skrin terbalik / biasa |
-| `^G ^H ^I ^J ^K ^L ^M ^^ ^_` | Bell, kiri, tab, bawah, atas, kanan, CR, home, baris baru |
+| `ESC a row R column C` | Decimal cursor address (132-column screen) |
+| ``ESC ` 6`` / ``ESC ` 7`` with `ESC )` / `ESC (` | Normal Wyse 50 "protect" attribute: reverse or dim |
+| ``ESC ` :`` / ``ESC ` ;`` | 80 / 132 column screen |
+| `ESC 1` `2` `0` | Set tab / clear tab / clear all tabs; `ESC I` is back tab |
+| `ESC F ... CR`, `ESC z x ... CR` | Host message on the status bar |
+| ``ESC ` 0`` / ``ESC ` 1`` | Cursor hidden / shown |
+| ``ESC ` 8`` / ``ESC ` 9`` | Reverse / normal screen |
+| `^G ^H ^I ^J ^K ^L ^M ^^ ^_` | Bell, left, tab, down, up, right, CR, home, new line |
 
-Kekunci ke hos: F1..F16 hantar `SOH @..O CR`, Shift+F1..F16 hantar `SOH P.._ CR`, anak panah `^K ^J ^H ^L`, Home `^^`.
+Keys sent to the host: F1..F16 send `SOH @..O CR`, Shift+F1..F16 send `SOH P.._ CR`, arrows send `^K ^J ^H ^L`, Home sends `^^`.
 
-## Had yang perlu anda tahu
+## Limitations
 
-- **Kod Wyse disusun daripada terminfo, bukan manual Wyse.** Kod yang tidak dikenali diabaikan dan dicatat dalam `WyseEmulator.unknownSequences()`. Kalau skrin aplikasi anda rosak, itu petunjuk kod yang tertinggal. Beritahu saya kod tersebut dan saya tambah.
-- Medan protect tidak menghalang suntingan (hanya paparan atribut Wyse 50 yang dimodelkan). Tiada paparan halaman dan tiada cetakan.
-- Pada mod Wyse 50 (cookie), atribut cookie hanya sampai hujung baris yang sama.
-- Aksara dipaparkan sebagai ISO-8859-1 (satu bait satu aksara). Set aksara grafik (kotak dan garisan) dipetakan ikut jadual terminfo wy50 dan wy60.
-- SSH: kunci hos dipercayai pada sambungan pertama (trust on first use) dan sambungan ditolak jika kunci berubah. Tiada pengesahan dengan kunci peribadi, hanya kata laluan.
+- **The Wyse codes were reconstructed from terminfo, not from the Wyse manual.** Unknown codes are ignored and recorded in `WyseEmulator.unknownSequences()`. If an application screen looks broken, that is a hint that a code is missing; send me the code and I will add it.
+- Protect fields do not block editing (only the Wyse 50 attribute display is modelled). There is no page display. Host printing is supported (see Printing).
+- In Wyse 50 (cookie) mode, a cookie attribute only reaches the end of the same line.
+- Characters are shown as ISO-8859-1 (one byte per character). The graphics character set (boxes and lines) is mapped from the terminfo wy50 and wy60 tables.
+- SSH: the host key is trusted on first use, and the connection is refused if the key changes. There is no private-key authentication, only passwords.
 
-## Ujian
+## Tests
 
-Teras (`core/`) ialah Kotlin biasa tanpa kebergantungan Android. Ujiannya termasuk soket telnet sebenar dan pelayan FTP palsu (muat turun binari dan ASCII, kata laluan salah, fail tiada, suntikan arahan):
+The core (`core/`) is plain Kotlin with no Android dependencies. Its tests include a real Telnet socket and a fake FTP server (binary and ASCII downloads and uploads, wrong password, missing file, command injection):
 
 ```
 ./gradlew :core:selfTest
 ```
 
-Aplikasi Android (`app/`) dikompil oleh GitHub Actions (`.github/workflows/build.yml`) pada setiap push. Paparan, papan kekunci dan SSH hanya boleh diuji pada peranti sebenar.
+The Android app (`app/`) is compiled by GitHub Actions (`.github/workflows/build.yml`) on every push. The display, keyboard and SSH can only be tested on a real device.
