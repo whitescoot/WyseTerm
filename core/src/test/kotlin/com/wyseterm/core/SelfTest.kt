@@ -732,6 +732,27 @@ private fun scrollback() {
     e3.put(at(4, 0) + "bottom row" + at(0, 0) + "top")
     eq("cursor addressing adds no history", e3.historyCount(), 0)
 
+    // Clearing the screen saves what was on it (a full-screen program never scrolls).
+    val e7 = WyseEmulator(10, 4, WyseMode.WYSE50)
+    e7.put(at(0, 0) + "ERROR 1" + at(1, 0) + "line two")
+    e7.put("${E}*")
+    eq("clear saves two rows and a divider", e7.historyCount(), 3)
+    val h7 = e7.snapshot(3)
+    eq("saved row 0", h7.line(0), "ERROR 1")
+    eq("saved row 1", h7.line(1), "line two")
+    check("divider drawn", h7.chars[2 * 10] == '\u2500')
+    check("live screen is blank after the clear", e7.snapshot().line(0) == "")
+    e7.put(at(0, 0) + "ERROR 1" + at(1, 0) + "line two")
+    e7.put("${E}*")
+    eq("identical screen is not saved twice", e7.historyCount(), 3)
+    e7.put("${E}*")
+    eq("blank screen is not saved", e7.historyCount(), 3)
+    e7.put("menu B")
+    e7.put("${E}+")
+    eq("a different screen is saved", e7.historyCount(), 5)
+    e7.put(at(0, 0) + "tail" + at(0, 0) + "${E}Y")
+    eq("erase to end of screen from home saves too", e7.historyCount(), 7)
+
     // The history is capped.
     val e4 = WyseEmulator(10, 2, WyseMode.WYSE50)
     for (i in 1..6000) e4.put("x$i\r\n")

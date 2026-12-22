@@ -208,6 +208,38 @@ class WyseEmulator(
         history.addLast(HistoryLine(c, ch, at))
     }
 
+    /** Plain text of the last screen saved by [saveScreenToHistory], to skip identical repeats. */
+    private var lastSavedScreen: String? = null
+
+    /**
+     * A full-screen host program (such as a 4GL menu) never scrolls: it addresses the cursor and
+     * clears the screen between displays. So that an earlier display, an error message for instance,
+     * can still be scrolled back to, the screen's lines are moved into the history just before it is
+     * cleared, followed by a dim divider line. Blank screens and exact repeats are skipped.
+     */
+    private fun saveScreenToHistory() {
+        val c = screen.cols
+        var last = -1
+        for (y in screen.rows - 1 downTo 0) {
+            var blank = true
+            for (x in 0 until c) if (screen.chars[y * c + x] != ' ') { blank = false; break }
+            if (!blank) { last = y; break }
+        }
+        if (last < 0) return
+        val text = String(screen.chars, 0, (last + 1) * c)
+        if (text == lastSavedScreen) return
+        lastSavedScreen = text
+        for (y in 0..last) {
+            val ch = CharArray(c)
+            val at = IntArray(c)
+            resolveRow(screen.chars, screen.attrs, y * c, c, ch, at, 0)
+            if (history.size >= MAX_HISTORY) history.removeFirst()
+            history.addLast(HistoryLine(c, ch, at))
+        }
+        if (history.size >= MAX_HISTORY) history.removeFirst()
+        history.addLast(HistoryLine(c, CharArray(c) { '\u2500' }, IntArray(c) { Attr.DIM }))
+    }
+
     /**
      * Copy of the screen with cookies and the protect attribute resolved into per-cell attributes.
      * With [scrollOffset] > 0 it shows that many lines further back: history rows above, the live
@@ -414,7 +446,10 @@ class WyseEmulator(
             '+', '*', ':', ';' -> clearScreenHome()
             '{' -> home()
             'T', 't' -> screen.eraseLineFrom(screen.row, screen.col)
-            'Y', 'y' -> screen.eraseScreenFrom(screen.row, screen.col)
+            'Y', 'y' -> {
+                if (screen.row == 0 && screen.col == 0) saveScreenToHistory() // erase to end from home = clear
+                screen.eraseScreenFrom(screen.row, screen.col)
+            }
             'E' -> screen.insertLine(screen.row)
             'R' -> screen.deleteLine(screen.row)
             'Q' -> screen.insertChar(screen.row, screen.col)
@@ -512,6 +547,7 @@ class WyseEmulator(
 
     private fun clearScreenHome() {
         formActive = false
+        saveScreenToHistory()
         screen.clearAll()
         home()
     }

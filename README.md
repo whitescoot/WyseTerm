@@ -64,7 +64,7 @@ Baris yang tergulung keluar dari bahagian atas skrin disimpan (sehingga 5,000 ba
 - **Bar kekunci pada skrin:** tekan **Ctrl** kemudian **↑ / ↓ / PgUp / PgDn**.
 - Semasa melihat sejarah, baris baharu yang tiba tidak menggerakkan paparan anda. Butang **↓ Ke bawah** (atau menaip apa-apa) membawa anda kembali ke skrin semasa.
 
-Skrin yang dilukis oleh menu 4GL melalui penunjuk kursor tidak menambah sejarah. Hanya baris yang benar-benar tergulung keluar disimpan, seperti ralat yang dicetak di bawah skrin.
+Program skrin penuh seperti menu 4GL tidak menggulung skrin; ia melukis dengan alamat kursor dan mengosongkan skrin antara paparan. Jadi setiap kali skrin dikosongkan, isinya disimpan ke sejarah (diikuti garis pemisah malap). Dengan itu paparan terdahulu, termasuk mesej ralat, boleh dilihat semula. Skrin kosong dan paparan yang sama berulang-ulang tidak disimpan. Lukisan semula separa di atas skrin yang tidak dikosongkan tidak disimpan.
 
 ## Send File (hantar fail dari Android ke server)
 
