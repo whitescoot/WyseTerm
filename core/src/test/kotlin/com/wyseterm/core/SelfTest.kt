@@ -37,6 +37,7 @@ fun main() {
     erasing()
     insertDelete()
     scrolling()
+    scrollback()
     wrapping()
     tabsAndTabStops()
     attributesWyse60()
@@ -693,4 +694,53 @@ private fun telnetLoopback() {
     val got = synchronized(received) { received.toByteArray().map { it.toInt() and 0xFF } }
     check("loopback sent terminal type", containsSeq(got, listOf(255, 250, 24, 0) + "wyse60".map { it.code } + listOf(255, 240)))
     check("loopback sent F2 as SOH A CR NUL", containsSeq(got, listOf(1, 0x41, 13, 0)))
+}
+
+private fun scrollback() {
+    // 5 rows, 10 numbered lines: lines 1-6 scroll off, 7-10 and the prompt stay.
+    val e = WyseEmulator(20, 5, WyseMode.WYSE50)
+    for (i in 1..10) e.put("line $i\r\n")
+    eq("history count", e.historyCount(), 6)
+    eq("live view has no offset", e.snapshot().scrollOffset, 0)
+    eq("live view last text row", e.snapshot().line(3), "line 10")
+    val back1 = e.snapshot(1)
+    eq("one line back: top row", back1.line(0), "line 6")
+    eq("one line back: next row", back1.line(1), "line 7")
+    eq("one line back: offset", back1.scrollOffset, 1)
+    val top = e.snapshot(100)
+    eq("offset is clamped to history size", top.scrollOffset, 6)
+    eq("oldest line first", top.line(0), "line 1")
+    eq("oldest view: row 4", top.line(4), "line 5")
+    check("cursor leaves the view when scrolled far back", !top.cursorVisible)
+    check("cursor (on the last row) leaves the view after one line back", !back1.cursorVisible)
+    val e6 = WyseEmulator(20, 5, WyseMode.WYSE50)
+    for (i in 1..8) e6.put("l$i\r\n")
+    e6.put(at(1, 0))
+    check("cursor moves down with the content", e6.snapshot(1).cursorVisible && e6.snapshot(1).cursorRow == e6.snapshot().cursorRow + 1)
+
+    // Attributes are kept in history (reverse text) and resolved from cookies.
+    val e2 = WyseEmulator(20, 3, WyseMode.WYSE50)
+    e2.put("${E}G4ERR${E}G0 ok\r\n")
+    e2.put("b\r\nc\r\nd\r\n")
+    val old = e2.snapshot(e2.historyCount())
+    eq("history keeps text", old.line(0), "ERR ok")
+    check("history keeps attribute", old.attrAt(0, 0) and Attr.REVERSE != 0)
+    check("history attribute ends", old.attrAt(0, 4) and Attr.REVERSE == 0)
+
+    // A cursor-addressed full-screen program does not create history.
+    val e3 = WyseEmulator(20, 5, WyseMode.WYSE50)
+    e3.put(at(4, 0) + "bottom row" + at(0, 0) + "top")
+    eq("cursor addressing adds no history", e3.historyCount(), 0)
+
+    // The history is capped.
+    val e4 = WyseEmulator(10, 2, WyseMode.WYSE50)
+    for (i in 1..6000) e4.put("x$i\r\n")
+    eq("history is capped at 5000", e4.historyCount(), 5000)
+    eq("newest history line", e4.snapshot(1).line(0), "x5999")
+
+    // Lines of a different width (host switched 80/132) still show.
+    val e5 = WyseEmulator(10, 2, WyseMode.WYSE50)
+    e5.put("0123456789\r\nabc\r\n")
+    e5.clearHistory()
+    eq("clearHistory", e5.historyCount(), 0)
 }

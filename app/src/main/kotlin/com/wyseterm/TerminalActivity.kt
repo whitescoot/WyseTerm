@@ -317,13 +317,13 @@ class TerminalActivity : BaseActivity() {
                 term.shiftArmed = !term.shiftArmed
                 updateModifierButtons()
             },
-            raw("\u2191", WyseKeys.UP),
-            raw("\u2193", WyseKeys.DOWN),
+            Key("\u2191") { term.navKey(WyseKeys.UP, 1) },
+            Key("\u2193") { term.navKey(WyseKeys.DOWN, -1) },
             raw("\u2190", WyseKeys.LEFT),
             raw("\u2192", WyseKeys.RIGHT),
             raw("Home", WyseKeys.HOME),
-            raw("PgUp", WyseKeys.PAGE_PREV),
-            raw("PgDn", WyseKeys.PAGE_NEXT),
+            Key("PgUp") { term.navKey(WyseKeys.PAGE_PREV, term.pageLines()) },
+            Key("PgDn") { term.navKey(WyseKeys.PAGE_NEXT, -term.pageLines()) },
             raw("Ins", WyseKeys.INSERT),
             raw("Del", WyseKeys.DELETE_CHAR),
             raw("InsLn", WyseKeys.INSERT_LINE),

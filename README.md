@@ -55,6 +55,17 @@ Selepas siap, butang **Buka** membuka fail dengan aplikasi lain. Pemindahan bole
 
 Dalam profil, pilih **Warna teks** dan **Warna latar** daripada 20 warna bernama (setiap satu ditunjukkan dengan bulatan warna dan namanya, serta pratonton teks). Aplikasi memberi amaran jika teks dan latar terlalu serupa. Warna itu digunakan pada skrin terminal, dan ditunjukkan juga pada kotak **Aa** di setiap tab dan pada avatar profil, supaya mudah membezakan sesi yang sedang disambungkan.
 
+## Skrol ke atas (scrollback)
+
+Baris yang tergulung keluar dari bahagian atas skrin disimpan (sehingga 5,000 baris bagi setiap sesi), supaya mesej ralat atau output `ls` / `ll` yang panjang boleh dibaca semula:
+
+- **Sentuh:** seret jari ke bawah pada skrin untuk melihat ke atas (ada kesan luncur). Seret **bar skrol** di tepi kanan untuk melompat jauh.
+- **Papan kekunci luar:** **Ctrl + ↑ / ↓** satu baris, **Ctrl atau Shift + PgUp / PgDn** satu halaman, **Ctrl + Home** ke baris paling lama, **Ctrl + End** kembali ke skrin semasa. Roda tetikus juga berfungsi.
+- **Bar kekunci pada skrin:** tekan **Ctrl** kemudian **↑ / ↓ / PgUp / PgDn**.
+- Semasa melihat sejarah, baris baharu yang tiba tidak menggerakkan paparan anda. Butang **↓ Ke bawah** (atau menaip apa-apa) membawa anda kembali ke skrin semasa.
+
+Skrin yang dilukis oleh menu 4GL melalui penunjuk kursor tidak menambah sejarah. Hanya baris yang benar-benar tergulung keluar disimpan, seperti ralat yang dicetak di bawah skrin.
+
 ## Send File (hantar fail dari Android ke server)
 
 Tekan **↑ Send** pada bar atas skrin terminal. Pelayan, port, nama pengguna dan sejarah hos dikongsi dengan Get File. Isi:

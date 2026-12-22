@@ -30,6 +30,10 @@ class Snapshot(
     val cursorVisible: Boolean,
     val reverseScreen: Boolean,
     val statusLine: String,
+    /** Number of lines of history (lines that scrolled off the top) available to scroll back through. */
+    val historySize: Int = 0,
+    /** How many lines back this snapshot is showing; 0 is the live screen. */
+    val scrollOffset: Int = 0,
 )
 
 /** Character grid plus the cursor. All terminal semantics live in [WyseEmulator]. */

@@ -34,6 +34,7 @@ class WyseEmulator(
 
     companion object {
         private const val MAX_PRINT_BYTES = 16 * 1024 * 1024
+        private const val MAX_HISTORY = 5000
 
         /** wy50 alternate character set (ESC H 0x02 on, ESC H 0x03 off): terminal byte -> glyph. */
         private val GFX50 = mapOf(
@@ -53,6 +54,7 @@ class WyseEmulator(
     }
 
     private val screen = Screen(cols, rows)
+    private val history = ArrayDeque<HistoryLine>()
     private var st = St.GROUND
     private var cupRow = 0
     private var skipLeft = 0
@@ -167,30 +169,80 @@ class WyseEmulator(
     @Synchronized
     fun statusText(): String = statusLine
 
-    /** Copy of the screen with cookies and the protect attribute resolved into per-cell attributes. */
+    /** Number of lines in the scrollback history. */
     @Synchronized
-    fun snapshot(): Snapshot {
-        val c = screen.cols
-        val r = screen.rows
-        val outChars = screen.chars.copyOf()
-        val outAttrs = IntArray(c * r)
+    fun historyCount(): Int = history.size
+
+    /** Forgets the scrollback history. */
+    @Synchronized
+    fun clearHistory() = history.clear()
+
+    /** One row that scrolled off the top, with cookies and protect already resolved into attributes. */
+    private class HistoryLine(val cols: Int, val chars: CharArray, val attrs: IntArray)
+
+    /** Resolves cookies and the protect attribute of one row of [src] into plain per-cell attributes. */
+    private fun resolveRow(srcChars: CharArray, srcAttrs: IntArray, base: Int, cols: Int, outChars: CharArray, outAttrs: IntArray, outBase: Int) {
         val protectDisplay = protectAttr
-        for (y in 0 until r) {
-            var running = 0
-            for (x in 0 until c) {
-                val i = y * c + x
-                val a = screen.attrs[i]
-                if (a and Attr.COOKIE != 0) {
-                    running = a and (Attr.COOKIE or Attr.PROTECT).inv()
-                    outChars[i] = ' '
-                    outAttrs[i] = 0
-                } else {
-                    val protectBits = if (a and Attr.PROTECT != 0) protectDisplay else 0
-                    outAttrs[i] = (a and Attr.PROTECT.inv()) or running or protectBits
-                }
+        var running = 0
+        for (x in 0 until cols) {
+            val a = srcAttrs[base + x]
+            if (a and Attr.COOKIE != 0) {
+                running = a and (Attr.COOKIE or Attr.PROTECT).inv()
+                outChars[outBase + x] = ' '
+                outAttrs[outBase + x] = 0
+            } else {
+                val protectBits = if (a and Attr.PROTECT != 0) protectDisplay else 0
+                outChars[outBase + x] = srcChars[base + x]
+                outAttrs[outBase + x] = (a and Attr.PROTECT.inv()) or running or protectBits
             }
         }
-        return Snapshot(c, r, outChars, outAttrs, screen.row, screen.col, cursorVisible, reverseScreen, statusLine)
+    }
+
+    /** Called just before the top row scrolls off the screen. */
+    private fun pushHistory() {
+        val c = screen.cols
+        val ch = CharArray(c)
+        val at = IntArray(c)
+        resolveRow(screen.chars, screen.attrs, 0, c, ch, at, 0)
+        if (history.size >= MAX_HISTORY) history.removeFirst()
+        history.addLast(HistoryLine(c, ch, at))
+    }
+
+    /**
+     * Copy of the screen with cookies and the protect attribute resolved into per-cell attributes.
+     * With [scrollOffset] > 0 it shows that many lines further back: history rows above, the live
+     * screen pushed down (the cursor goes with it and may leave the view).
+     */
+    @Synchronized
+    fun snapshot(scrollOffset: Int = 0): Snapshot {
+        val c = screen.cols
+        val r = screen.rows
+        val outChars = CharArray(c * r)
+        val outAttrs = IntArray(c * r)
+        for (y in 0 until r) resolveRow(screen.chars, screen.attrs, y * c, c, outChars, outAttrs, y * c)
+        val off = scrollOffset.coerceIn(0, history.size)
+        if (off == 0) {
+            return Snapshot(c, r, outChars, outAttrs, screen.row, screen.col, cursorVisible, reverseScreen, statusLine, history.size, 0)
+        }
+        val chars = CharArray(c * r) { ' ' }
+        val attrs = IntArray(c * r)
+        for (y in 0 until r) {
+            val live = y - off
+            if (live >= 0) {
+                System.arraycopy(outChars, live * c, chars, y * c, c)
+                System.arraycopy(outAttrs, live * c, attrs, y * c, c)
+            } else {
+                val line = history[history.size + live]
+                val n = minOf(c, line.cols)
+                System.arraycopy(line.chars, 0, chars, y * c, n)
+                System.arraycopy(line.attrs, 0, attrs, y * c, n)
+            }
+        }
+        val cursorRowShown = screen.row + off
+        return Snapshot(
+            c, r, chars, attrs, cursorRowShown, screen.col,
+            cursorVisible && cursorRowShown < r, reverseScreen, statusLine, history.size, off,
+        )
     }
 
     // ---------------------------------------------------------------- parser
@@ -466,7 +518,12 @@ class WyseEmulator(
 
     private fun lineFeed() {
         screen.pendingWrap = false
-        if (screen.row < screen.rows - 1) screen.row++ else screen.scrollUp()
+        if (screen.row < screen.rows - 1) {
+            screen.row++
+        } else {
+            pushHistory()
+            screen.scrollUp()
+        }
     }
 
     private fun reverseIndex() {
